@@ -1,0 +1,219 @@
+@import "tailwindcss";
+
+/* ============================================================
+   BREEZESK // TERMINAL
+
+   Monospace throughout. The interface is the point: this is a
+   trading terminal that happens to describe a person, not a
+   portfolio wearing a terminal costume.
+   ============================================================ */
+
+@theme {
+  --color-bg: #0b0d0b;
+  --color-bg-2: #111411;
+  --color-bg-3: #171b17;
+  --color-fg: #d9ded7;
+  --color-muted: #8d948b;
+  --color-faint: #5c635b;
+  --color-hairline: rgba(217, 222, 215, 0.16);
+
+  --color-signal: #c6f432;
+  --color-signal-ink: #c6f432;
+  --color-on-signal: #0b0d0b;
+
+  --color-long: #6ee7a5;
+  --color-short: #ff6b5e;
+
+  --font-mono: var(--font-jetbrains), ui-monospace, "SF Mono", Menlo, monospace;
+  --font-sans: var(--font-inter-tight), system-ui, sans-serif;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+:root {
+  color-scheme: dark;
+  --scan: rgba(217, 222, 215, 0.022);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --color-bg: #e9eae4;
+  --color-bg-2: #e0e2da;
+  --color-bg-3: #d6d9cf;
+  --color-fg: #14180f;
+  --color-muted: #4e5449;
+  --color-faint: #7d8377;
+  --color-hairline: rgba(20, 24, 15, 0.2);
+  --color-signal-ink: #4a6605;
+  --color-long: #1c7a4a;
+  --color-short: #b3392b;
+  --scan: rgba(20, 24, 15, 0.02);
+}
+
+* {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html,
+body {
+  background: var(--color-bg);
+  color: var(--color-fg);
+  transition:
+    background-color 0.3s ease,
+    color 0.3s ease;
+}
+
+body {
+  margin: 0;
+  /* Mono everywhere. Committing to it is what makes this read as a
+     terminal rather than a site with monospace labels. */
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-x: hidden;
+}
+
+::selection {
+  background: var(--color-signal);
+  color: var(--color-on-signal);
+}
+
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+/* Faint horizontal scanlines over the whole document. */
+.scanlines::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--scan) 0px,
+    var(--scan) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+
+/* ============================================================
+   Terminal type
+   ============================================================ */
+
+.t-xl {
+  font-size: clamp(1.5rem, 4.2vw, 3.25rem);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  font-weight: 500;
+}
+
+.t-lg {
+  font-size: clamp(1.05rem, 2vw, 1.5rem);
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  font-weight: 500;
+}
+
+.t-key {
+  font-size: 0.6875rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+/* The prompt that precedes every command. */
+.prompt::before {
+  content: "breezesk@markets:~$ ";
+  color: var(--color-signal-ink);
+}
+
+/* Blinking block cursor. */
+.caret::after {
+  content: "";
+  display: inline-block;
+  width: 0.55em;
+  height: 1.05em;
+  margin-left: 0.15em;
+  vertical-align: text-bottom;
+  background: var(--color-signal);
+  animation: blink 1.05s steps(1) infinite;
+}
+
+@keyframes blink {
+  0%,
+  50% { opacity: 1; }
+  50.01%,
+  100% { opacity: 0; }
+}
+
+/* Content swap between showcase slides. */
+.swap {
+  animation: swap 0.5s var(--ease-out-expo) both;
+}
+
+@keyframes swap {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Display face for the showcase title. */
+.t-display {
+  font-weight: 500;
+  letter-spacing: -0.05em;
+  line-height: 0.9;
+  font-size: clamp(3rem, 8.5vw, 8.5rem);
+}
+
+/* Boot lines type in on load. */
+.type {
+  overflow: hidden;
+  white-space: nowrap;
+  animation: type 0.5s steps(40, end) both;
+}
+
+@keyframes type {
+  from { width: 0; }
+  to { width: 100%; }
+}
+
+/* ============================================================
+   Reveal
+   ============================================================ */
+
+[data-fade] {
+  opacity: 0;
+  transition: opacity 0.55s ease;
+}
+[data-fade][data-shown="true"] {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition-duration: 0.001ms !important;
+  }
+  [data-fade] {
+    opacity: 1 !important;
+  }
+  .caret::after {
+    animation: none !important;
+  }
+  .scanlines::after {
+    display: none;
+  }
+}

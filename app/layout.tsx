@@ -1,72 +1,55 @@
 import type { Metadata, Viewport } from "next";
-import { Inter_Tight, JetBrains_Mono } from "next/font/google";
-import { site } from "@/lib/site";
-import SmoothScroll from "@/components/SmoothScroll";
+import { getSiteSettings } from "@/lib/settings";
+import { fontVariables } from "./fonts";
 import "./globals.css";
 
-const interTight = Inter_Tight({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-inter-tight",
-  display: "swap",
-});
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/+$/, "");
 
-const jetbrains = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500"],
-  variable: "--font-jetbrains",
-  display: "swap",
-});
-
-export const metadata: Metadata = {
-  metadataBase: new URL(site.url),
-  title: {
-    default: `${site.name} — ${site.role}`,
-    template: `%s — ${site.name}`,
-  },
-  description: site.description,
-  openGraph: {
-    title: `${site.name} — ${site.role}`,
-    description: site.description,
-    url: site.url,
-    siteName: site.name,
-    type: "website",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: `${site.name} — ${site.role}`,
-    description: site.description,
-    creator: "@breezesk_",
-  },
-  robots: { index: true, follow: true },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  "use cache";
+  const { general } = await getSiteSettings();
+  return {
+    metadataBase: SITE_URL,
+    title: { default: `${general.siteName} — ${general.tagline}`, template: `%s — ${general.siteName}` },
+    description: general.description,
+    applicationName: general.siteName,
+    authors: [{ name: general.authorName }],
+    alternates: {
+      canonical: "/",
+      types: { "application/rss+xml": [{ url: "/feed.xml", title: general.siteName }] },
+    },
+    openGraph: {
+      type: "website",
+      siteName: general.siteName,
+      title: general.siteName,
+      description: general.description,
+      url: "/",
+      locale: "en_GB",
+    },
+    twitter: {
+      card: "summary_large_image",
+      site: general.twitterHandle ? `@${general.twitterHandle.replace(/^@/, "")}` : undefined,
+    },
+    formatDetection: { telephone: false },
+  } as Metadata;
+}
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#0b0d0b" },
-    { media: "(prefers-color-scheme: light)", color: "#e9eae4" },
-  ],
+  themeColor: "#f6f5f0",
+  width: "device-width",
+  initialScale: 1,
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const { appearance } = await getSiteSettings();
   return (
     <html
       lang="en"
-      className={`${interTight.variable} ${jetbrains.variable}`}
-      suppressHydrationWarning
+      className={fontVariables}
+      data-paper={appearance.paper}
+      style={{ ["--accent" as string]: appearance.accent }}
     >
-      <head>
-        {/* Applies the stored (or system) theme before first paint, so the
-            page never flashes the wrong ground. */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `(function(){try{var s=localStorage.getItem("breezesk-theme");var m=window.matchMedia("(prefers-color-scheme: light)").matches;document.documentElement.setAttribute("data-theme",s||(m?"light":"dark"));}catch(e){document.documentElement.setAttribute("data-theme","dark");}})();`,
-          }}
-        />
-      </head>
-      <body className="scanlines bg-bg text-fg">
-        <SmoothScroll>{children}</SmoothScroll>
-      </body>
+      <body className="min-h-dvh">{children}</body>
     </html>
   );
 }

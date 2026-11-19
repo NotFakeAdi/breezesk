@@ -1,219 +1,515 @@
 @import "tailwindcss";
 
-/* ============================================================
-   BREEZESK // TERMINAL
+/* ==========================================================================
+   BreezeSK design tokens
+   Ink on paper. One accent, used sparingly. Hairline rules do the structural
+   work that cards and shadows do elsewhere.
+   ========================================================================== */
 
-   Monospace throughout. The interface is the point: this is a
-   trading terminal that happens to describe a person, not a
-   portfolio wearing a terminal costume.
-   ============================================================ */
+@theme inline {
+  --font-sans: var(--font-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-newsreader), ui-serif, Georgia, serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, SFMono-Regular, monospace;
+
+  --color-paper: var(--paper);
+  --color-paper-2: var(--paper-2);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-muted: var(--muted);
+  --color-rule: var(--rule);
+  --color-rule-soft: var(--rule-soft);
+  --color-accent: var(--accent);
+  --color-highlight: var(--highlight);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+}
 
 @theme {
-  --color-bg: #0b0d0b;
-  --color-bg-2: #111411;
-  --color-bg-3: #171b17;
-  --color-fg: #d9ded7;
-  --color-muted: #8d948b;
-  --color-faint: #5c635b;
-  --color-hairline: rgba(217, 222, 215, 0.16);
+  --breakpoint-xs: 30rem;
+  --breakpoint-3xl: 112rem;
+  --tracking-label: 0.09em;
+  --tracking-masthead: -0.055em;
+  --animate-fade-up: fade-up 0.7s cubic-bezier(0.2, 0.7, 0.1, 1) both;
 
-  --color-signal: #c6f432;
-  --color-signal-ink: #c6f432;
-  --color-on-signal: #0b0d0b;
-
-  --color-long: #6ee7a5;
-  --color-short: #ff6b5e;
-
-  --font-mono: var(--font-jetbrains), ui-monospace, "SF Mono", Menlo, monospace;
-  --font-sans: var(--font-inter-tight), system-ui, sans-serif;
-
-  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
 }
 
 :root {
-  color-scheme: dark;
-  --scan: rgba(217, 222, 215, 0.022);
+  --paper: #f6f5f0;
+  --paper-2: #edebe4;
+  --ink: #111110;
+  --ink-2: #2f2e2b;
+  --muted: #6c6a63;
+  --rule: #111110;
+  --rule-soft: #d6d3ca;
+  --accent: #c8381e;
+  --highlight: #f3e27a;
+  --danger: #b42318;
+  --success: #1f6f43;
+  --gutter: clamp(1rem, 3.2vw, 2.75rem);
+  --measure: 40rem;
+  color-scheme: light;
 }
 
-[data-theme="light"] {
-  color-scheme: light;
-  --color-bg: #e9eae4;
-  --color-bg-2: #e0e2da;
-  --color-bg-3: #d6d9cf;
-  --color-fg: #14180f;
-  --color-muted: #4e5449;
-  --color-faint: #7d8377;
-  --color-hairline: rgba(20, 24, 15, 0.2);
-  --color-signal-ink: #4a6605;
-  --color-long: #1c7a4a;
-  --color-short: #b3392b;
-  --scan: rgba(20, 24, 15, 0.02);
+:root[data-paper="white"] {
+  --paper: #ffffff;
+  --paper-2: #f3f3f1;
 }
 
 * {
+  border-color: var(--rule-soft);
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-rendering: optimizeLegibility;
+  scroll-padding-top: 5rem;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-feature-settings: "ss01", "kern";
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-html,
-body {
-  background: var(--color-bg);
-  color: var(--color-fg);
-  transition:
-    background-color 0.3s ease,
-    color 0.3s ease;
-}
-
-body {
-  margin: 0;
-  /* Mono everywhere. Committing to it is what makes this read as a
-     terminal rather than a site with monospace labels. */
-  font-family: var(--font-mono);
-  font-size: 13px;
-  line-height: 1.65;
-  overflow-x: hidden;
-}
-
 ::selection {
-  background: var(--color-signal);
-  color: var(--color-on-signal);
+  background: var(--ink);
+  color: var(--paper);
 }
 
-html.lenis,
-html.lenis body {
-  height: auto;
-}
-.lenis.lenis-smooth {
-  scroll-behavior: auto !important;
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 
-/* Faint horizontal scanlines over the whole document. */
-.scanlines::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  pointer-events: none;
-  background: repeating-linear-gradient(
-    to bottom,
-    var(--scan) 0px,
-    var(--scan) 1px,
-    transparent 1px,
-    transparent 3px
-  );
+a {
+  color: inherit;
+  text-decoration: none;
 }
 
-/* ============================================================
-   Terminal type
-   ============================================================ */
-
-.t-xl {
-  font-size: clamp(1.5rem, 4.2vw, 3.25rem);
-  line-height: 1.05;
-  letter-spacing: -0.03em;
-  font-weight: 500;
+img,
+video,
+iframe {
+  max-width: 100%;
 }
 
-.t-lg {
-  font-size: clamp(1.05rem, 2vw, 1.5rem);
-  line-height: 1.25;
-  letter-spacing: -0.02em;
-  font-weight: 500;
+/* ---------- Utilities ---------- */
+
+@utility container-page {
+  width: 100%;
+  max-width: 96rem;
+  margin-inline: auto;
+  padding-inline: var(--gutter);
 }
 
-.t-key {
+@utility label {
+  font-family: var(--font-sans);
   font-size: 0.6875rem;
-  letter-spacing: 0.18em;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: var(--tracking-label);
   text-transform: uppercase;
 }
 
-/* The prompt that precedes every command. */
-.prompt::before {
-  content: "breezesk@markets:~$ ";
-  color: var(--color-signal-ink);
+@utility meta {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  line-height: 1.4;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 
-/* Blinking block cursor. */
-.caret::after {
-  content: "";
-  display: inline-block;
-  width: 0.55em;
-  height: 1.05em;
-  margin-left: 0.15em;
-  vertical-align: text-bottom;
-  background: var(--color-signal);
-  animation: blink 1.05s steps(1) infinite;
+@utility headline {
+  font-family: var(--font-serif);
+  font-optical-sizing: auto;
+  font-weight: 400;
+  letter-spacing: -0.018em;
+  line-height: 1.04;
+  text-wrap: balance;
 }
 
-@keyframes blink {
-  0%,
-  50% { opacity: 1; }
-  50.01%,
-  100% { opacity: 0; }
+@utility rule-top {
+  border-top: 1px solid var(--rule);
 }
 
-/* Content swap between showcase slides. */
-.swap {
-  animation: swap 0.5s var(--ease-out-expo) both;
+@utility rule-bottom {
+  border-bottom: 1px solid var(--rule);
 }
 
-@keyframes swap {
-  from {
-    opacity: 0;
-    transform: translateY(0.75rem);
-  }
-  to {
-    opacity: 1;
-    transform: none;
+@utility link-underline {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-size: 0% 1px;
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+  transition: background-size 0.35s cubic-bezier(0.2, 0.7, 0.1, 1);
+  &:hover {
+    background-size: 100% 1px;
   }
 }
 
-/* Display face for the showcase title. */
-.t-display {
-  font-weight: 500;
-  letter-spacing: -0.05em;
-  line-height: 0.9;
-  font-size: clamp(3rem, 8.5vw, 8.5rem);
+@utility tabular {
+  font-variant-numeric: tabular-nums;
 }
 
-/* Boot lines type in on load. */
-.type {
-  overflow: hidden;
-  white-space: nowrap;
-  animation: type 0.5s steps(40, end) both;
+/* Image hover: a slow, slight zoom. Respectful of reduced-motion. */
+.img-zoom img {
+  transition: transform 1.1s cubic-bezier(0.2, 0.7, 0.1, 1);
 }
-
-@keyframes type {
-  from { width: 0; }
-  to { width: 100%; }
-}
-
-/* ============================================================
-   Reveal
-   ============================================================ */
-
-[data-fade] {
-  opacity: 0;
-  transition: opacity 0.55s ease;
-}
-[data-fade][data-shown="true"] {
-  opacity: 1;
+.group:hover .img-zoom img {
+  transform: scale(1.025);
 }
 
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
-    animation: none !important;
-    transition-duration: 0.001ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
-  [data-fade] {
-    opacity: 1 !important;
+}
+
+/* ==========================================================================
+   Article body ("prose"). Rendered by components/content/RichContent.tsx.
+   ========================================================================== */
+
+.prose-bsk {
+  --prose-size: clamp(1.125rem, 0.4vw + 1.02rem, 1.3125rem);
+  font-family: var(--font-serif);
+  font-optical-sizing: auto;
+  font-size: var(--prose-size);
+  line-height: 1.62;
+  color: var(--ink-2);
+  font-feature-settings: "onum", "kern", "liga";
+}
+
+.prose-bsk > * {
+  max-width: var(--measure);
+  margin-inline: auto;
+}
+
+.prose-bsk > * + * {
+  margin-top: 1.15em;
+}
+
+.prose-bsk p {
+  hanging-punctuation: first;
+}
+
+.prose-bsk[data-dropcap="true"] > p:first-of-type::first-letter {
+  float: left;
+  font-size: 4.6em;
+  line-height: 0.82;
+  font-weight: 400;
+  padding: 0.06em 0.09em 0 0;
+  color: var(--ink);
+}
+
+.prose-bsk h2,
+.prose-bsk h3,
+.prose-bsk h4,
+.prose-bsk h5 {
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-weight: 450;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+  scroll-margin-top: 6rem;
+}
+
+.prose-bsk [data-level="1"] {
+  font-size: 2.1em;
+  line-height: 1.08;
+  margin-top: 2.2em;
+}
+.prose-bsk [data-level="2"] {
+  font-size: 1.6em;
+  line-height: 1.15;
+  margin-top: 2em;
+}
+.prose-bsk [data-level="3"] {
+  font-size: 1.22em;
+  line-height: 1.3;
+  margin-top: 1.7em;
+}
+.prose-bsk [data-level="4"] {
+  font-family: var(--font-sans);
+  font-size: 0.72em;
+  font-weight: 650;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  margin-top: 2em;
+}
+
+.prose-bsk a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+  text-decoration-color: color-mix(in srgb, var(--ink) 35%, transparent);
+  transition: text-decoration-color 0.2s;
+}
+.prose-bsk a:hover {
+  text-decoration-color: var(--accent);
+}
+
+.prose-bsk strong {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.prose-bsk mark {
+  background: linear-gradient(transparent 55%, var(--highlight) 55%);
+  color: inherit;
+  padding: 0 0.05em;
+}
+
+.prose-bsk code {
+  font-family: var(--font-mono);
+  font-size: 0.8em;
+  background: var(--paper-2);
+  padding: 0.12em 0.35em;
+  border-radius: 2px;
+}
+
+.prose-bsk pre {
+  max-width: 46rem;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  line-height: 1.65;
+  background: var(--ink);
+  color: #ecebe6;
+  padding: 1.25rem 1.5rem;
+  overflow-x: auto;
+  tab-size: 2;
+}
+.prose-bsk pre code {
+  background: none;
+  padding: 0;
+  font-size: inherit;
+  color: inherit;
+}
+
+.prose-bsk ul,
+.prose-bsk ol {
+  padding-left: 1.3em;
+}
+.prose-bsk ul {
+  list-style: none;
+}
+.prose-bsk ul > li {
+  position: relative;
+}
+.prose-bsk ul > li::before {
+  content: "";
+  position: absolute;
+  left: -1em;
+  top: 0.78em;
+  width: 0.42em;
+  height: 1px;
+  background: var(--ink);
+}
+.prose-bsk ol {
+  list-style: decimal;
+}
+.prose-bsk ol > li::marker {
+  font-family: var(--font-mono);
+  font-size: 0.75em;
+  color: var(--muted);
+}
+.prose-bsk li + li {
+  margin-top: 0.4em;
+}
+.prose-bsk li > p + p {
+  margin-top: 0.6em;
+}
+
+.prose-bsk blockquote {
+  border-left: 1px solid var(--ink);
+  padding-left: 1.4em;
+  font-style: italic;
+  color: var(--ink);
+}
+
+.prose-bsk hr {
+  border: 0;
+  height: auto;
+  text-align: center;
+  margin-block: 2.6em;
+}
+.prose-bsk hr::before {
+  content: "· · ·";
+  font-family: var(--font-sans);
+  letter-spacing: 0.6em;
+  color: var(--muted);
+}
+
+.prose-bsk .table-wrap {
+  max-width: 48rem;
+  overflow-x: auto;
+  border-top: 1px solid var(--ink);
+  border-bottom: 1px solid var(--ink);
+}
+.prose-bsk table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+.prose-bsk th,
+.prose-bsk td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.6rem 0.8rem 0.6rem 0;
+  border-bottom: 1px solid var(--rule-soft);
+}
+.prose-bsk th {
+  font-weight: 600;
+  font-size: 0.7rem;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.prose-bsk tr:last-child td {
+  border-bottom: 0;
+}
+.prose-bsk td > p,
+.prose-bsk th > p {
+  margin: 0;
+}
+
+.prose-bsk figure {
+  margin-block: 2.2em;
+}
+.prose-bsk figure[data-align="wide"],
+.prose-bsk .bsk-wide {
+  max-width: 64rem;
+}
+.prose-bsk figure[data-align="full"] {
+  max-width: none;
+  margin-inline: calc(var(--gutter) * -1);
+}
+@media (min-width: 64rem) {
+  .prose-bsk figure[data-align="left"],
+  .prose-bsk figure[data-align="right"] {
+    width: 46%;
+    max-width: 22rem;
+    margin-top: 0.4em;
+    margin-bottom: 1em;
   }
-  .caret::after {
-    animation: none !important;
+  .prose-bsk figure[data-align="left"] {
+    float: left;
+    margin-left: max(0px, calc((100% - var(--measure)) / 2 - 6rem));
+    margin-right: 2rem;
   }
-  .scanlines::after {
-    display: none;
+  .prose-bsk figure[data-align="right"] {
+    float: right;
+    margin-right: max(0px, calc((100% - var(--measure)) / 2 - 6rem));
+    margin-left: 2rem;
   }
+}
+.prose-bsk figcaption {
+  margin-top: 0.75rem;
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--muted);
+  max-width: var(--measure);
+}
+.prose-bsk figure[data-align="full"] figcaption {
+  padding-inline: var(--gutter);
+}
+.prose-bsk figcaption .credit {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-left: 0.5em;
+}
+
+.prose-bsk .pull-quote {
+  max-width: 50rem;
+  margin-block: 2.4em;
+  padding-block: 1.6rem;
+  border-top: 1px solid var(--ink);
+  border-bottom: 1px solid var(--ink);
+  text-align: center;
+}
+.prose-bsk .pull-quote p {
+  font-family: var(--font-serif);
+  font-size: clamp(1.6rem, 2.6vw, 2.35rem);
+  line-height: 1.16;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+  text-wrap: balance;
+}
+.prose-bsk .pull-quote cite {
+  display: block;
+  margin-top: 1rem;
+  font-style: normal;
+}
+
+.prose-bsk .callout {
+  border-left: 3px solid var(--ink);
+  background: var(--paper-2);
+  padding: 1.1rem 1.4rem;
+  font-size: 0.92em;
+}
+.prose-bsk .callout[data-variant="warning"] {
+  border-color: var(--accent);
+}
+.prose-bsk .callout[data-variant="trade"] {
+  border-color: var(--accent);
+  background: transparent;
+  border: 1px solid var(--ink);
+  border-left-width: 3px;
+}
+.prose-bsk .callout > * + * {
+  margin-top: 0.7em;
+}
+
+.prose-bsk sup.fn a {
+  font-family: var(--font-mono);
+  font-size: 0.62em;
+  text-decoration: none;
+  color: var(--accent);
+  padding: 0 0.15em;
+}
+
+.prose-bsk .footnotes {
+  margin-top: 3.5em;
+  padding-top: 1.2em;
+  border-top: 1px solid var(--ink);
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.prose-bsk .footnotes ol {
+  padding-left: 1.4em;
+}
+.prose-bsk .footnotes li::marker {
+  color: var(--ink);
+}
+
+.prose-bsk .clearfix::after {
+  content: "";
+  display: table;
+  clear: both;
 }

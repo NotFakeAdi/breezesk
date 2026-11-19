@@ -1,0 +1,29 @@
+import "server-only";
+import { redirect } from "next/navigation";
+import { getCurrentSession, type SessionUser } from "./session";
+
+/**
+ * Data-access-layer guards. Every admin page, server action and admin route
+ * handler must call one of these — the proxy redirect is only a convenience.
+ */
+
+/** For pages/layouts: redirects to the login screen when not signed in. */
+export async function requireAdminPage(): Promise<{ user: SessionUser; sessionId: string }> {
+  const result = await getCurrentSession();
+  if (!result) redirect("/admin/login");
+  return { user: result.user, sessionId: result.session.id };
+}
+
+export class UnauthorizedError extends Error {
+  constructor() {
+    super("Not authorised");
+    this.name = "UnauthorizedError";
+  }
+}
+
+/** For server actions and route handlers: throws instead of redirecting. */
+export async function requireAdmin(): Promise<{ user: SessionUser; sessionId: string }> {
+  const result = await getCurrentSession();
+  if (!result) throw new UnauthorizedError();
+  return { user: result.user, sessionId: result.session.id };
+}

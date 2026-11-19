@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "npm run vercel-build",
+  "regions": ["sin1"],
   "crons": [{ "path": "/api/cron/publish", "schedule": "0 6 * * *" }]
 }

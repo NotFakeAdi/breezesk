@@ -1,0 +1,127 @@
+/*
+ * Editor-only tweaks layered on top of `.prose-bsk` (app/globals.css), so the
+ * writing surface stays WYSIWYG with the public article. Keep this small: it
+ * only covers ProseMirror internals (placeholders, selection, table cells,
+ * footnote numbering) that the public renderer never needs.
+ */
+
+.surface {
+  outline: none;
+  min-height: 45vh;
+  padding-bottom: 30vh;
+  counter-reset: bsk-fn;
+  caret-color: var(--ink);
+}
+
+.surface:focus-visible {
+  outline: none;
+}
+
+/* Placeholders (Tiptap Placeholder extension) */
+.surface :global(.is-empty)::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: var(--muted);
+  opacity: 0.6;
+}
+
+/* Slash-command trigger text */
+.surface :global(.bsk-slash) {
+  color: var(--muted);
+}
+
+/* Selected atom blocks (figures, galleries, embeds, charts) */
+.surface :global(.ProseMirror-selectednode) {
+  outline: 1px solid var(--ink);
+  outline-offset: 6px;
+}
+.surface :global(sup.ProseMirror-selectednode) {
+  outline-offset: 1px;
+}
+
+/* Code blocks: keep the caret visible on the dark background */
+.surface pre {
+  caret-color: var(--paper);
+}
+
+/* Tables (Tiptap wraps them in .tableWrapper; mirror the public .table-wrap) */
+.surface :global(.tableWrapper) {
+  max-width: 48rem;
+  overflow-x: auto;
+  border-top: 1px solid var(--ink);
+  border-bottom: 1px solid var(--ink);
+}
+.surface :global(.tableWrapper) table {
+  table-layout: fixed;
+}
+.surface td,
+.surface th {
+  position: relative;
+}
+.surface :global(.selectedCell)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--highlight) 45%, transparent);
+}
+
+/* Callout body spacing (the node view nests the content one level deeper) */
+.surface :global(.callout [data-node-view-content-react]) > * + * {
+  margin-top: 0.7em;
+}
+
+/* Pull quote: the content element is a span inside the <p> */
+.surface :global(.pull-quote [data-node-view-content-react]) {
+  display: inline;
+}
+
+/* Footnote markers are numbered in document order, like the public page */
+.surface :global(.bsk-fn-marker)::before {
+  counter-increment: bsk-fn;
+  content: "[" counter(bsk-fn) "]";
+}
+.surface :global(.bsk-fn-marker) {
+  font-family: var(--font-mono);
+  font-size: 0.62em;
+  color: var(--accent);
+  padding: 0 0.15em;
+  line-height: 1;
+  cursor: pointer;
+}
+.surface :global(.bsk-fn-marker):hover {
+  text-decoration: underline;
+}
+
+/* Inputs inside node views inherit the surrounding typography */
+.surface :global(.bsk-bare-input) {
+  width: 100%;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  outline: none;
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+}
+.surface :global(.bsk-bare-input)::placeholder {
+  color: var(--muted);
+  opacity: 0.7;
+}
+.surface :global(.bsk-bare-input):focus-visible {
+  box-shadow: 0 1px 0 0 var(--ink);
+}
+
+/* Gap cursor (cursor between two atom blocks) */
+.surface :global(.ProseMirror-gapcursor)::after {
+  border-top-color: var(--ink);
+}
+
+/* Compact variant for the standalone ContentEditor (settings pages) */
+.surface.compact {
+  min-height: 16rem;
+  padding-bottom: 4rem;
+}

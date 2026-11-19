@@ -41,8 +41,15 @@ function summarize(
   switch (section.type) {
     case "masthead": {
       const c = parseSectionConfig("masthead", section.config);
+      if (c.style === "wordmark") {
+        return {
+          text: ["Wordmark", c.intro ? `“${clip(c.intro, 70)}”` : "tagline", c.showIssueLine ? "issue line" : null].filter(Boolean).join(" · "),
+        };
+      }
       return {
-        text: [c.intro ? `“${clip(c.intro, 80)}”` : "No introduction", c.showIssueLine ? "issue line shown" : "issue line hidden"].join(" · "),
+        text: ["Hero", c.headline ? `“${clip(c.headline.replace(/\*/g, ""), 70)}”` : "tagline as headline", c.showIssueLine ? "issue line" : null]
+          .filter(Boolean)
+          .join(" · "),
       };
     }
     case "categories":
@@ -92,6 +99,33 @@ function summarize(
     case "about": {
       const c = parseSectionConfig("about", section.config);
       return { text: `${c.text ? clip(c.text, 70) : "No text yet"} · link: “${c.linkLabel}”`, warning: !c.text };
+    }
+    case "ticker": {
+      const c = parseSectionConfig("ticker", section.config);
+      const source = { both: "sections and popular tags", categories: "sections", tags: "popular tags" }[c.source];
+      return { text: `Up to ${c.count} ${source}, looping` };
+    }
+    case "numbers": {
+      const c = parseSectionConfig("numbers", section.config);
+      return { text: ["Stories, sections, words and reading time", c.intro ? clip(c.intro, 50) : null].filter(Boolean).join(" · ") };
+    }
+    case "statement": {
+      const c = parseSectionConfig("statement", section.config);
+      if (!c.text) return { text: "No statement yet — the section stays empty", warning: true };
+      return { text: `${c.kicker ? `${c.kicker}: ` : ""}“${clip(c.text, 80)}”` };
+    }
+    case "popular": {
+      const c = parseSectionConfig("popular", section.config);
+      const period = { 7: "7 days", 30: "30 days", 90: "90 days", 365: "year" }[c.days];
+      return { text: `Top ${c.count} by reads over the last ${period} · hidden until there are reads` };
+    }
+    case "faq": {
+      const c = parseSectionConfig("faq", section.config);
+      return { text: `Up to ${c.count} questions from the About page` };
+    }
+    case "follow": {
+      const c = parseSectionConfig("follow", section.config);
+      return { text: [c.text ? clip(c.text, 60) : "Default invitation", "RSS address", c.showSocial ? "social links" : null].filter(Boolean).join(" · ") };
     }
   }
 }

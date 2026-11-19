@@ -10,6 +10,10 @@ const uuid = z.uuid();
 
 export const SECTION_SCHEMAS = {
   masthead: z.object({
+    /** "hero": centred headline over the golden-ratio field. "wordmark": the oversized name. */
+    style: z.enum(["hero", "wordmark"]).default("hero"),
+    /** Hero headline. Wrap words in *asterisks* to set them in the accent colour. Empty = the tagline. */
+    headline: z.string().trim().max(160).default(""),
     intro: z.string().trim().max(400).default(""),
     showIssueLine: z.boolean().default(true),
   }),
@@ -41,6 +45,28 @@ export const SECTION_SCHEMAS = {
     text: z.string().trim().max(800).default(""),
     linkLabel: z.string().trim().max(40).default("More about BreezeSK"),
   }),
+  ticker: z.object({
+    source: z.enum(["both", "categories", "tags"]).default("both"),
+    count: z.number().int().min(4).max(40).default(20),
+  }),
+  numbers: z.object({
+    intro: z.string().trim().max(240).default(""),
+  }),
+  statement: z.object({
+    kicker: z.string().trim().max(60).default(""),
+    text: z.string().trim().max(280).default(""),
+  }),
+  popular: z.object({
+    count: z.number().int().min(3).max(10).default(5),
+    days: z.union([z.literal(7), z.literal(30), z.literal(90), z.literal(365)]).default(30),
+  }),
+  faq: z.object({
+    count: z.number().int().min(1).max(20).default(6),
+  }),
+  follow: z.object({
+    text: z.string().trim().max(300).default(""),
+    showSocial: z.boolean().default(true),
+  }),
 } as const;
 
 export type SectionType = keyof typeof SECTION_SCHEMAS;
@@ -50,8 +76,8 @@ export type SectionConfig<T extends SectionType> = z.infer<(typeof SECTION_SCHEM
 
 export const SECTION_META: Record<SectionType, { label: string; description: string; defaultTitle: string }> = {
   masthead: {
-    label: "Masthead & introduction",
-    description: "Oversized wordmark with a short introduction to the publication.",
+    label: "Hero & masthead",
+    description: "The opening: a large headline over a faint field of golden-ratio digits, or the oversized wordmark.",
     defaultTitle: "",
   },
   categories: {
@@ -94,7 +120,48 @@ export const SECTION_META: Record<SectionType, { label: string; description: str
     description: "A short introduction to you, linking to the About page.",
     defaultTitle: "About",
   },
+  ticker: {
+    label: "Topic tape",
+    description: "A slow ribbon of your sections and most-used tags, like a market tape. Readers can pause it.",
+    defaultTitle: "",
+  },
+  numbers: {
+    label: "By the numbers",
+    description: "Large figures counted from what you have published: stories, sections, words and reading time.",
+    defaultTitle: "By the numbers. Counted, not claimed.",
+  },
+  statement: {
+    label: "Statement",
+    description: "One large sentence that fills in, word by word, as the reader scrolls.",
+    defaultTitle: "",
+  },
+  popular: {
+    label: "Most read",
+    description: "A ranked table of the most-read articles over a recent period. Hidden until there are reads.",
+    defaultTitle: "Most read. What readers keep coming back to.",
+  },
+  faq: {
+    label: "Questions",
+    description: "The questions and answers from your About page, as an accordion.",
+    defaultTitle: "Questions, answered.",
+  },
+  follow: {
+    label: "Follow band",
+    description: "A full-width black band inviting readers to follow, with a one-click copy of the RSS address.",
+    defaultTitle: "Read it as it’s written. No algorithm in between.",
+  },
 };
+
+/**
+ * Splits a heading into a lead and a quieter follow-on at the first sentence
+ * break, so "Most read. What readers return to." can be set in two tones.
+ * Headings with a single sentence come back as `[heading, ""]`.
+ */
+export function splitHeading(heading: string): [string, string] {
+  const text = heading.trim();
+  const match = /^(.+?[.!?…])\s+(\S.*)$/s.exec(text);
+  return match ? [match[1], match[2]] : [text, ""];
+}
 
 export type HomepageSection = {
   id: string;
@@ -117,18 +184,26 @@ export function parseSectionConfig<T extends SectionType>(type: T, config: unkno
 
 /** Sections created on first run (and by "Reset to default layout"). */
 export const DEFAULT_SECTIONS: { type: SectionType; title: string; config: Record<string, unknown> }[] = [
-  { type: "masthead", title: "", config: { showIssueLine: true } },
-  { type: "categories", title: "Sections", config: {} },
+  {
+    type: "masthead",
+    title: "",
+    config: { style: "hero", headline: "Markets, ideas and *the examined life.*", showIssueLine: true },
+  },
+  { type: "ticker", title: "", config: { source: "both", count: 20 } },
   { type: "featured", title: "Featured", config: {} },
   { type: "grid", title: "Latest", config: { count: 6 } },
   {
-    type: "quote",
+    type: "statement",
     title: "",
     config: {
-      text: "The market is a mirror. Most of what we call analysis is learning to see ourselves more clearly in it.",
-      attribution: "BreezeSK",
+      kicker: "The idea",
+      text: "No hot takes. No noise. Just ideas tested against the evidence, and written down slowly enough to be worth your time.",
     },
   },
+  { type: "popular", title: SECTION_META.popular.defaultTitle, config: { count: 5, days: 30 } },
   { type: "list", title: "Recent writings", config: { count: 8 } },
+  { type: "numbers", title: SECTION_META.numbers.defaultTitle, config: {} },
   { type: "about", title: "About", config: {} },
+  { type: "faq", title: SECTION_META.faq.defaultTitle, config: { count: 6 } },
+  { type: "follow", title: SECTION_META.follow.defaultTitle, config: { showSocial: true } },
 ];

@@ -2,17 +2,20 @@
 
 import { useId, useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { useToast } from "@/components/admin/toast";
-import { Field, Input, Panel, Textarea } from "@/components/admin/ui";
+import { cx, Field, Input, Panel, Textarea } from "@/components/admin/ui";
 import { saveGeneralSettingsAction } from "@/lib/admin/settings-actions";
 import type { MediaItem } from "@/lib/media/service";
 import { generalSchema, type GeneralSettings } from "@/lib/settings/schema";
 import { collectIssues } from "./issues";
 import { MediaField } from "./media-field";
 import { SaveBar } from "./save-bar";
+import { Switch } from "./switch";
 import { useUnsavedChanges } from "./use-unsaved-changes";
 
-type TextKey = Exclude<keyof GeneralSettings, "defaultOgImageId">;
-type Values = Record<TextKey, string> & { ogImage: MediaItem | null };
+type TextKey = Exclude<keyof GeneralSettings, "defaultOgImageId" | "announcement">;
+type Announcement = GeneralSettings["announcement"];
+type AnnouncementTextKey = "text" | "linkLabel" | "href";
+type Values = Record<TextKey, string> & { ogImage: MediaItem | null; announcement: Announcement };
 
 const LIMITS: Record<TextKey, number> = {
   siteName: 60,
@@ -24,6 +27,9 @@ const LIMITS: Record<TextKey, number> = {
   disclaimer: 600,
 };
 
+const ANNOUNCEMENT_LIMITS = { text: 140, linkLabel: 40 } as const;
+const ANNOUNCEMENT_KEYS = ["enabled", "text", "linkLabel", "href"] as const;
+
 function toValues(s: GeneralSettings, ogImage: MediaItem | null): Values {
   return {
     siteName: s.siteName,
@@ -34,11 +40,21 @@ function toValues(s: GeneralSettings, ogImage: MediaItem | null): Values {
     footerNote: s.footerNote,
     disclaimer: s.disclaimer,
     ogImage,
+    announcement: {
+      enabled: s.announcement.enabled,
+      text: s.announcement.text,
+      linkLabel: s.announcement.linkLabel,
+      href: s.announcement.href,
+    },
   };
 }
 
 function same(a: Values, b: Values) {
-  return (Object.keys(LIMITS) as TextKey[]).every((k) => a[k] === b[k]) && (a.ogImage?.id ?? null) === (b.ogImage?.id ?? null);
+  return (
+    (Object.keys(LIMITS) as TextKey[]).every((k) => a[k] === b[k]) &&
+    (a.ogImage?.id ?? null) === (b.ogImage?.id ?? null) &&
+    ANNOUNCEMENT_KEYS.every((k) => a.announcement[k] === b.announcement[k])
+  );
 }
 
 /** Edits the `general` setting: identity, SEO defaults, footer and disclaimer. */
@@ -62,17 +78,31 @@ export function GeneralForm({ initial, ogImage }: { initial: GeneralSettings; og
     footerNote: values.footerNote,
     disclaimer: values.disclaimer,
     defaultOgImageId: values.ogImage?.id ?? null,
+    announcement: {
+      enabled: values.announcement.enabled,
+      text: values.announcement.text,
+      linkLabel: values.announcement.linkLabel,
+      href: values.announcement.href,
+    },
   };
   const validation = generalSchema.safeParse(payload);
   const errors = collectIssues(validation.success ? null : validation.error);
 
   const set = (key: TextKey, value: string) => setValues((v) => ({ ...v, [key]: value }));
+  const setAnnouncement = (patch: Partial<Announcement>) =>
+    setValues((v) => ({ ...v, announcement: { ...v.announcement, ...patch } }));
   const count = (key: TextKey) => `${values[key].trim().length}/${LIMITS[key]}`;
   // "Required" only after a save attempt; length and format problems right away.
   const errorFor = (key: TextKey) => {
     const message = errors[key] ?? null;
     if (!message) return null;
     return submitted || values[key].trim().length > 0 ? message : null;
+  };
+  // Same rule for the nested announcement fields (issue keys are dot paths).
+  const announcementError = (key: AnnouncementTextKey) => {
+    const message = errors[`announcement.${key}`] ?? null;
+    if (!message) return null;
+    return submitted || values.announcement[key].trim().length > 0 ? message : null;
   };
 
   function text(key: TextKey, label: string, opts: { hint?: ReactNode; rows?: number; serif?: boolean } = {}) {
@@ -131,10 +161,104 @@ export function GeneralForm({ initial, ogImage }: { initial: GeneralSettings; og
       ? `This image is ${values.ogImage.width}px wide. 1200×630 or larger looks best when shared.`
       : null;
 
+  const announcement = values.announcement;
+  const announcementText = announcement.text.trim();
+  const announcementLabel = announcement.linkLabel.trim();
+  const announcementTextError = announcementError("text");
+  const announcementLabelError = announcementError("linkLabel");
+  const announcementHrefError = announcementError("href");
+
   return (
     <form onSubmit={submit} noValidate className="space-y-8">
       <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="space-y-8">
+          <Panel
+            title="Announcement bar"
+            description="A one-line notice above the header on every public page. Readers can dismiss it."
+          >
+            <div className="space-y-5">
+              <div className="flex items-center gap-3">
+                <Switch
+                  id={`${uid}-announcement-enabled`}
+                  checked={announcement.enabled}
+                  onChange={(enabled) => setAnnouncement({ enabled })}
+                  label="Show the announcement bar"
+                />
+                <label htmlFor={`${uid}-announcement-enabled`} className="cursor-pointer text-sm text-ink">
+                  Show the announcement bar
+                </label>
+              </div>
+              <Field
+                label="Text"
+                htmlFor={`${uid}-announcement-text`}
+                aside={`${announcementText.length}/${ANNOUNCEMENT_LIMITS.text}`}
+                error={announcementTextError}
+                hint="One short line, e.g. “New essay: The four-year cycle, tested.”"
+              >
+                <Input
+                  id={`${uid}-announcement-text`}
+                  value={announcement.text}
+                  onChange={(e) => setAnnouncement({ text: e.target.value })}
+                  aria-invalid={!!announcementTextError || undefined}
+                />
+              </Field>
+              <div className="grid gap-5 sm:grid-cols-2">
+                <Field
+                  label="Link text"
+                  htmlFor={`${uid}-announcement-linkLabel`}
+                  aside={`${announcementLabel.length}/${ANNOUNCEMENT_LIMITS.linkLabel}`}
+                  error={announcementLabelError}
+                  hint="Optional, e.g. “Read it”."
+                >
+                  <Input
+                    id={`${uid}-announcement-linkLabel`}
+                    value={announcement.linkLabel}
+                    onChange={(e) => setAnnouncement({ linkLabel: e.target.value })}
+                    aria-invalid={!!announcementLabelError || undefined}
+                  />
+                </Field>
+                <Field
+                  label="Link"
+                  htmlFor={`${uid}-announcement-href`}
+                  error={announcementHrefError}
+                  hint="A site path like /articles/… or a full https:// address."
+                >
+                  <Input
+                    id={`${uid}-announcement-href`}
+                    value={announcement.href}
+                    onChange={(e) => setAnnouncement({ href: e.target.value })}
+                    aria-invalid={!!announcementHrefError || undefined}
+                    inputMode="url"
+                    autoComplete="off"
+                    spellCheck={false}
+                    className="font-mono text-[0.8125rem]"
+                  />
+                </Field>
+              </div>
+              {announcementText ? (
+                <div className="space-y-1.5">
+                  <div
+                    className={cx(
+                      "bg-ink px-4 py-2 text-center text-[0.8125rem] text-paper",
+                      !announcement.enabled && "opacity-50",
+                    )}
+                  >
+                    {announcementText}
+                    {announcementLabel ? (
+                      <>
+                        {" "}
+                        <span className="underline underline-offset-4">{announcementLabel} →</span>
+                      </>
+                    ) : null}
+                  </div>
+                  <p className="text-[0.8125rem] text-muted">
+                    {announcement.enabled ? "Preview" : "Preview — switched off"}
+                  </p>
+                </div>
+              ) : null}
+            </div>
+          </Panel>
+
           <Panel title="Identity">
             <div className="space-y-5">
               {text("siteName", "Site name", { hint: "The wordmark and the suffix of every page title." })}

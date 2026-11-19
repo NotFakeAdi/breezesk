@@ -139,7 +139,7 @@ export function SectionDialog({
             error={visible("title")}
             hint={
               meta.defaultTitle
-                ? `Shown above the section on the homepage. Default: “${meta.defaultTitle}”.`
+                ? `Shown above the section. Default: “${meta.defaultTitle}”. A second sentence is set in grey.`
                 : "This section normally has no heading; leave it empty unless you want one."
             }
           >
@@ -210,20 +210,38 @@ function TypeFields(props: FieldsProps) {
   switch (type) {
     case "masthead": {
       const c = config as SectionConfig<"masthead">;
+      const hero = c.style === "hero";
       return (
         <div className="space-y-5">
+          <Field label="Style" htmlFor={id("style")} error={visible("style")}>
+            <Select id={id("style")} value={c.style} onChange={(e) => set({ style: e.target.value })}>
+              <option value="hero">Hero: large headline over the golden-ratio digits</option>
+              <option value="wordmark">Wordmark: the oversized name</option>
+            </Select>
+          </Field>
+          {hero ? (
+            <Field
+              label="Headline"
+              htmlFor={id("headline")}
+              aside={`${c.headline.trim().length}/160`}
+              error={visible("headline")}
+              hint="Wrap words in *asterisks* to set them in the accent colour, e.g. “Markets, ideas and *the examined life.*” Empty uses your tagline."
+            >
+              <Input id={id("headline")} value={c.headline} onChange={(e) => set({ headline: e.target.value })} />
+            </Field>
+          ) : null}
           <Field
-            label="Introduction"
+            label={hero ? "Line beneath the headline" : "Introduction"}
             htmlFor={id("intro")}
             aside={`${c.intro.trim().length}/400`}
             error={visible("intro")}
-            hint="A sentence or two beneath the wordmark. Leave empty for none."
+            hint={hero ? "A sentence or two. Empty uses your site description." : "A sentence or two beneath the wordmark. Empty uses your tagline."}
           >
             <Textarea id={id("intro")} rows={3} value={c.intro} onChange={(e) => set({ intro: e.target.value })} />
           </Field>
           <Checkbox
             label="Show the issue line"
-            description="A small line of issue details beneath the wordmark."
+            description={hero ? "A small pill with the volume, issue number and last update." : "A small line of issue details above the wordmark."}
             checked={c.showIssueLine}
             onChange={(e) => set({ showIssueLine: e.target.checked })}
           />
@@ -359,6 +377,163 @@ function TypeFields(props: FieldsProps) {
           >
             <Input id={id("linkLabel")} value={c.linkLabel} onChange={(e) => set({ linkLabel: e.target.value })} />
           </Field>
+        </div>
+      );
+    }
+
+    case "ticker": {
+      const c = config as SectionConfig<"ticker">;
+      return (
+        <div className="space-y-5">
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field label="Show" htmlFor={id("source")} error={visible("source")}>
+              <Select id={id("source")} value={c.source} onChange={(e) => set({ source: e.target.value })}>
+                <option value="both">Sections, then popular tags</option>
+                <option value="categories">Sections only</option>
+                <option value="tags">Popular tags only</option>
+              </Select>
+            </Field>
+            <Field label="Number of topics" htmlFor={id("count")} error={visible("count")} hint="The most-used tags come first.">
+              <Select id={id("count")} value={String(c.count)} onChange={(e) => set({ count: Number(e.target.value) })}>
+                {[4, 6, 8, 10, 12, 16, 20, 24, 30, 40].map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </div>
+          <Notice>
+            The heading, if you set one, appears as a small label at the start of the tape. Readers can pause it, and it stays
+            still for anyone who has asked their device for reduced motion.
+          </Notice>
+        </div>
+      );
+    }
+
+    case "numbers": {
+      const c = config as SectionConfig<"numbers">;
+      return (
+        <div className="space-y-5">
+          <Field
+            label="Introduction"
+            htmlFor={id("intro")}
+            aside={`${c.intro.trim().length}/240`}
+            error={visible("intro")}
+            hint="Optional. A line beside the heading."
+          >
+            <Textarea id={id("intro")} rows={2} value={c.intro} onChange={(e) => set({ intro: e.target.value })} />
+          </Field>
+          <Notice>
+            The figures are counted from your published articles (stories, sections in use, words written and reading time)
+            and count up as the reader scrolls to them. The section is hidden until something is published.
+          </Notice>
+        </div>
+      );
+    }
+
+    case "statement": {
+      const c = config as SectionConfig<"statement">;
+      return (
+        <div className="space-y-5">
+          <Field
+            label="Statement"
+            htmlFor={id("text")}
+            aside={`${c.text.trim().length}/280`}
+            error={visible("text")}
+            hint="One or two short sentences. Set very large, so fewer words land harder."
+          >
+            <Textarea id={id("text")} rows={3} value={c.text} onChange={(e) => set({ text: e.target.value })} />
+          </Field>
+          <Field
+            label="Kicker"
+            htmlFor={id("kicker")}
+            aside={`${c.kicker.trim().length}/60`}
+            error={visible("kicker")}
+            hint="A small label beside it, e.g. “The idea”."
+          >
+            <Input id={id("kicker")} value={c.kicker} onChange={(e) => set({ kicker: e.target.value })} />
+          </Field>
+        </div>
+      );
+    }
+
+    case "popular": {
+      const c = config as SectionConfig<"popular">;
+      return (
+        <div className="space-y-5">
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field label="Number of articles" htmlFor={id("count")} error={visible("count")}>
+              <Select id={id("count")} value={String(c.count)} onChange={(e) => set({ count: Number(e.target.value) })}>
+                {range(3, 10).map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Counting reads over" htmlFor={id("days")} error={visible("days")}>
+              <Select id={id("days")} value={String(c.days)} onChange={(e) => set({ days: Number(e.target.value) })}>
+                <option value="7">The last 7 days</option>
+                <option value="30">The last 30 days</option>
+                <option value="90">The last 90 days</option>
+                <option value="365">The last year</option>
+              </Select>
+            </Field>
+          </div>
+          <Notice>
+            Ranked by the cookieless view counts in Analytics. Read counts are not shown to readers, only the order. The section
+            is hidden until there are reads in the period.
+          </Notice>
+        </div>
+      );
+    }
+
+    case "faq": {
+      const c = config as SectionConfig<"faq">;
+      return (
+        <div className="space-y-5">
+          <Field
+            label="Questions to show"
+            htmlFor={id("count")}
+            error={visible("count")}
+            hint="If you have more, a link leads to the rest on the About page."
+            className="max-w-xs"
+          >
+            <Select id={id("count")} value={String(c.count)} onChange={(e) => set({ count: Number(e.target.value) })}>
+              {range(1, 20).map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Notice>
+            The questions and answers are written on Settings → About. Leave the heading empty to use the heading set there.
+          </Notice>
+        </div>
+      );
+    }
+
+    case "follow": {
+      const c = config as SectionConfig<"follow">;
+      return (
+        <div className="space-y-5">
+          <Field
+            label="Invitation"
+            htmlFor={id("text")}
+            aside={`${c.text.trim().length}/300`}
+            error={visible("text")}
+            hint="Leave empty for: “New pieces arrive in your feed reader as soon as they are published. No account, no inbox, no tracking.”"
+          >
+            <Textarea id={id("text")} rows={3} value={c.text} onChange={(e) => set({ text: e.target.value })} />
+          </Field>
+          <Checkbox
+            label="Show my social links"
+            description="Adds the links from Settings → Social beneath the RSS address."
+            checked={c.showSocial}
+            onChange={(e) => set({ showSocial: e.target.checked })}
+          />
         </div>
       );
     }

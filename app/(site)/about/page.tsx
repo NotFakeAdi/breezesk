@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { RichContent } from "@/components/content/RichContent";
+import { Faq } from "@/components/site/Faq";
 import { collectMediaIds } from "@/lib/content/sanitize";
 import { getMediaByIds } from "@/lib/media/service";
 import { getMedia } from "@/lib/public/queries";
@@ -78,6 +79,12 @@ export default async function AboutPage() {
           </div>
         ) : null}
       </div>
+
+      {about.faq.length ? (
+        <div className="container-page mt-20 scroll-mt-24 md:mt-28" id="questions">
+          <Faq title={about.faqTitle} items={about.faq} />
+        </div>
+      ) : null}
     </article>
   );
 }

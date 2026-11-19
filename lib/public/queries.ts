@@ -149,12 +149,46 @@ export async function getPublicStats() {
   "use cache";
   tagAll();
   const [row] = await db()
-    .select({ total: count(), latest: sql<Date | null>`max(${a.publishedAt})`, first: sql<Date | null>`min(${a.publishedAt})` })
+    .select({
+      total: count(),
+      latest: sql<Date | null>`max(${a.publishedAt})`,
+      first: sql<Date | null>`min(${a.publishedAt})`,
+      words: sql<number>`coalesce(sum(${a.wordCount}), 0)::int`,
+      minutes: sql<number>`coalesce(sum(${a.readingMinutes}), 0)::int`,
+    })
     .from(a)
     .where(publicArticleWhere());
   const latest = row?.latest ? new Date(row.latest) : null;
   const first = row?.first ? new Date(row.first) : null;
-  return { total: row?.total ?? 0, latest: latest ? latest.toISOString() : null, first: first ? first.toISOString() : null };
+  return {
+    total: row?.total ?? 0,
+    latest: latest ? latest.toISOString() : null,
+    first: first ? first.toISOString() : null,
+    words: row?.words ?? 0,
+    minutes: row?.minutes ?? 0,
+  };
+}
+
+/**
+ * The most-read public articles over the last `days` days, best first.
+ * Counts come from the cookieless daily view tallies; they are used for
+ * ordering only and are not returned.
+ */
+export async function getMostRead(days: number, limit: number): Promise<ArticleCard[]> {
+  "use cache";
+  tagAll();
+  cacheTag(TAGS.analytics);
+  const v = schema.articleViewsDaily;
+  const top = await db()
+    .select({ id: v.articleId })
+    .from(v)
+    .innerJoin(a, eq(a.id, v.articleId))
+    .where(and(publicArticleWhere(), sql`${v.day} > current_date - ${days}::int`))
+    .groupBy(v.articleId)
+    .having(sql`sum(${v.views}) > 0`)
+    .orderBy(desc(sql`sum(${v.views})`), desc(sql`max(${a.publishedAt})`))
+    .limit(limit);
+  return getArticlesByIds(top.map((r) => r.id));
 }
 
 /* ------------------------------------------------------------------ */

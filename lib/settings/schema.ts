@@ -18,6 +18,38 @@ const href = z
     message: "Use a site path (/about) or a full https:// URL",
   });
 
+/** Optional one-line bar above the header (e.g. "New essay: … → Read it"). Readers can dismiss it. */
+export const announcementSchema = z
+  .object({
+    enabled: z.boolean().default(false),
+    text: z.string().trim().max(140).default(""),
+    linkLabel: z.string().trim().max(40).default(""),
+    href: z.union([z.literal(""), href]).default(""),
+  })
+  .superRefine((v, ctx) => {
+    if (v.enabled && !v.text) ctx.addIssue({ code: "custom", path: ["text"], message: "Write the announcement, or switch it off." });
+    if (v.linkLabel && !v.href) ctx.addIssue({ code: "custom", path: ["href"], message: "Add where the link goes, or clear the link text." });
+  });
+
+export type FaqItem = { question: string; answer: string };
+
+export const DEFAULT_FAQ: FaqItem[] = [
+  {
+    question: "Is any of this financial advice?",
+    answer:
+      "No. Everything here is analysis and opinion, written to think out loud. Markets carry risk: do your own research and make your own decisions.",
+  },
+  {
+    question: "How do I follow new pieces?",
+    answer:
+      "Add the RSS feed to any feed reader and new articles arrive as they are published. There is no account and nothing to sign up for.",
+  },
+  {
+    question: "Can I share or quote an article?",
+    answer: "Please do. Link back to the original, and quote a passage rather than the whole piece.",
+  },
+];
+
 export const generalSchema = z.object({
   siteName: z.string().trim().min(1).max(60).default("BreezeSK"),
   tagline: z.string().trim().max(160).default("A personal magazine of markets, ideas and the examined life."),
@@ -42,6 +74,7 @@ export const generalSchema = z.object({
     .trim()
     .max(600)
     .default("Nothing published here is financial advice. Markets carry risk; do your own research."),
+  announcement: announcementSchema.default({ enabled: false, text: "", linkLabel: "", href: "" }),
 });
 
 export const appearanceSchema = z.object({
@@ -111,6 +144,16 @@ export const aboutSchema = z.object({
     content: [{ type: "paragraph" }],
   }),
   portraitId: uuid.nullable().default(null),
+  faqTitle: z.string().trim().max(120).default("Questions, answered."),
+  faq: z
+    .array(
+      z.object({
+        question: z.string().trim().min(1).max(200),
+        answer: z.string().trim().min(1).max(1200),
+      }),
+    )
+    .max(20)
+    .default(DEFAULT_FAQ),
 });
 
 export const SETTINGS_SCHEMAS = {

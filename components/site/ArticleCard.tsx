@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { formatDate } from "@/lib/format";
 import type { ArticleCard as Card } from "@/lib/public/queries";
+import { TwoTone } from "./TwoTone";
 
 /**
  * Article teasers. Variants:
@@ -183,7 +184,7 @@ export function SectionHeading({ title, href, linkLabel = "View all", count }: {
   return (
     <div className="mb-8 flex items-end justify-between gap-4 border-b border-ink pb-3 md:mb-10">
       <h2 className="label text-ink">
-        {title}
+        <TwoTone as="span" text={title} />
         {typeof count === "number" ? <sup className="meta ml-1.5 align-super text-muted">{count}</sup> : null}
       </h2>
       {href ? (

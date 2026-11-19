@@ -14,7 +14,7 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps<"/tag/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const data = await getTagPage(slug, 1);
-  if (!data) return { title: "Not found", robots: { index: false } };
+  if (!data || data.total === 0) return { title: "Not found", robots: { index: false } };
   return {
     title: `#${data.tag.name}`,
     description: data.tag.description || `Articles tagged ${data.tag.name}.`,
@@ -40,7 +40,8 @@ async function Articles({ slug, searchParams }: { slug: string; searchParams: Pa
 export default async function TagPage({ params, searchParams }: PageProps<"/tag/[slug]">) {
   const { slug } = await params;
   const data = await getTagPage(slug, 1);
-  if (!data) notFound();
+  // Tags that only appear on drafts are not public.
+  if (!data || data.total === 0) notFound();
   return (
     <>
       <ListingHeader eyebrow="Tag" title={`#${data.tag.name}`} description={data.tag.description} aside={plural(data.total, "article")} />

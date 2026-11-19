@@ -27,6 +27,11 @@ export type Session = {
   createdAt: Date;
 };
 
+/**
+ * Client IP as reported by the hosting platform. On Vercel `x-real-ip` /
+ * `x-forwarded-for` are set by the edge and cannot be spoofed by clients.
+ * Behind a different proxy, make sure it overwrites these headers.
+ */
 export async function clientIp(): Promise<string> {
   const h = await headers();
   return (
@@ -34,6 +39,24 @@ export async function clientIp(): Promise<string> {
     h.get("x-forwarded-for")?.split(",")[0]?.trim() ||
     "unknown"
   );
+}
+
+/** Network bucket for throttling: the IPv4 address, or the IPv6 /64 prefix (one subscriber's allocation). */
+export function networkOf(ip: string): string {
+  if (!ip.includes(":")) return ip;
+  const mapped = ip.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i);
+  if (mapped) return mapped[1];
+  const [head] = ip.split("%");
+  const parts = head.split("::");
+  const left = parts[0] ? parts[0].split(":") : [];
+  const right = parts.length > 1 && parts[1] ? parts[1].split(":") : [];
+  const groups = parts.length > 1 ? [...left, ...Array(8 - left.length - right.length).fill("0"), ...right] : left;
+  return `${groups.slice(0, 4).map((g) => g.toLowerCase().replace(/^0+(?=.)/, "")).join(":")}::/64`;
+}
+
+/** Keyed hash of the client's network, safe to store. */
+export async function clientNetworkHash(): Promise<string> {
+  return hmac(networkOf(await clientIp()));
 }
 
 export function cookieOptions(expires: Date) {
@@ -58,7 +81,7 @@ export async function createSession(userId: string): Promise<void> {
       userId,
       expiresAt,
       userAgent: h.get("user-agent")?.slice(0, 300) ?? null,
-      ipHash: hmac(await clientIp()),
+      ipHash: await clientNetworkHash(),
     });
   (await cookies()).set(SESSION_COOKIE, token, cookieOptions(expiresAt));
 }

@@ -4,11 +4,10 @@ import { and, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { logActivity } from "../activity";
-import { hmac } from "../auth/crypto";
 import { requireAdmin } from "../auth/dal";
 import { hashPassword, PASSWORD_MAX_LENGTH, validatePasswordStrength, verifyPassword } from "../auth/password";
-import { isLoginThrottled, recordLoginAttempt } from "../auth/rate-limit";
-import { clientIp, invalidateOtherSessions, type SessionUser } from "../auth/session";
+import { beginPasswordAttempt, releaseAttempt } from "../auth/rate-limit";
+import { clientNetworkHash, createSession, invalidateOtherSessions, invalidateSessionById, type SessionUser } from "../auth/session";
 
 /**
  * Account Server Actions: profile (name, email) and password. Anything that
@@ -34,8 +33,10 @@ function isUniqueViolation(err: unknown): boolean {
 
 /** Verifies the signed-in user's current password with sign-in throttling. */
 async function checkCurrentPassword(user: SessionUser, password: string): Promise<{ ok: true } | { ok: false; error: string }> {
-  const ipHash = hmac(await clientIp());
-  if (await isLoginThrottled(user.email, ipHash)) {
+  // Signed-in users are on a trusted device; per-network limits still apply,
+  // so a hijacked session cannot brute-force the current password.
+  const gate = await beginPasswordAttempt({ identifier: user.email, ipHash: await clientNetworkHash(), trustedDevice: true });
+  if (!gate.allowed) {
     return { ok: false, error: "Too many incorrect password attempts. Wait 15 minutes and try again." };
   }
   const row = await db().query.users.findFirst({
@@ -43,10 +44,8 @@ async function checkCurrentPassword(user: SessionUser, password: string): Promis
     columns: { passwordHash: true },
   });
   const valid = row ? await verifyPassword(password, row.passwordHash) : false;
-  if (!valid) {
-    await recordLoginAttempt(user.email, ipHash, false);
-    return { ok: false, error: "Your current password is not correct." };
-  }
+  if (!valid) return { ok: false, error: "Your current password is not correct." };
+  await releaseAttempt(gate.attemptId);
   return { ok: true };
 }
 
@@ -65,7 +64,7 @@ export async function updateProfileAction(input: {
   currentPassword?: string;
 }): Promise<AccountActionResult<{ name: string; email: string }>> {
   try {
-    const { user } = await requireAdmin();
+    const { user, sessionId } = await requireAdmin();
     const data = profileSchema.parse(input);
     const emailChanged = data.email !== user.email;
 
@@ -87,6 +86,9 @@ export async function updateProfileAction(input: {
       if (isUniqueViolation(err)) return { ok: false, error: "That email address is already used by another account." };
       throw err;
     }
+
+    // A new sign-in email is a credential change: sign out every other device.
+    if (emailChanged) await invalidateOtherSessions(user.id, sessionId);
 
     const parts = [
       data.name !== user.name ? "name" : null,
@@ -140,6 +142,9 @@ export async function changePasswordAction(input: {
       .set({ passwordHash, passwordChangedAt: new Date() })
       .where(eq(schema.users.id, user.id));
     const signedOut = await invalidateOtherSessions(user.id, sessionId);
+    // Rotate this device's session token too, so an old copy of the cookie stops working.
+    await invalidateSessionById(user.id, sessionId);
+    await createSession(user.id);
 
     await logActivity({
       userId: user.id,

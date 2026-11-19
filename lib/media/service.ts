@@ -74,7 +74,7 @@ function cleanFilename(name: string): string {
 
 export async function createUpload(input: { filename: string; contentType: string; size: number; userId: string }) {
   const contentType = input.contentType.toLowerCase();
-  if (!(contentType in ALLOWED_MIME)) throw new MediaError("Unsupported file type. Use JPEG, PNG, WebP, AVIF or GIF.");
+  if (!Object.hasOwn(ALLOWED_MIME, contentType)) throw new MediaError("Unsupported file type. Use JPEG, PNG, WebP, AVIF or GIF.");
   if (!Number.isInteger(input.size) || input.size <= 0) throw new MediaError("The file is empty.");
   if (input.size > MAX_UPLOAD_BYTES) throw new MediaError("Images must be 25 MB or smaller.");
 

@@ -106,7 +106,7 @@ export type HomepageSection = {
 };
 
 export function isSectionType(value: string): value is SectionType {
-  return value in SECTION_SCHEMAS;
+  return Object.hasOwn(SECTION_SCHEMAS, value);
 }
 
 export function parseSectionConfig<T extends SectionType>(type: T, config: unknown): SectionConfig<T> {

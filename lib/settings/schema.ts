@@ -13,6 +13,7 @@ const href = z
   .trim()
   .min(1)
   .max(500)
+  .refine((v) => !/[\\\x00-\x1f\x7f]/.test(v), { message: "Links cannot contain backslashes or control characters" })
   .refine((v) => (v.startsWith("/") && !v.startsWith("//")) || /^https?:\/\//.test(v) || v.startsWith("mailto:"), {
     message: "Use a site path (/about) or a full https:// URL",
   });

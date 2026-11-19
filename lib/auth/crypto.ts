@@ -16,6 +16,6 @@ export function sha256Hex(value: string): string {
  */
 export function hmac(value: string): string {
   const secret = process.env.AUTH_SECRET;
-  if (!secret) throw new Error("AUTH_SECRET is not set");
+  if (!secret || secret.length < 32) throw new Error("AUTH_SECRET must be set to at least 32 characters");
   return createHmac("sha256", secret).update(value).digest("base64url");
 }

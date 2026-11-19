@@ -15,8 +15,9 @@ import { invalidate, TAGS } from "@/lib/revalidate";
  */
 export async function GET(request: NextRequest) {
   const secret = process.env.CRON_SECRET;
-  const given = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
-  if (!secret || given.length !== secret.length || !timingSafeEqual(Buffer.from(given), Buffer.from(secret))) {
+  const given = Buffer.from(request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "");
+  const expected = Buffer.from(secret ?? "");
+  if (!secret || secret.length < 32 || given.length !== expected.length || !timingSafeEqual(given, expected)) {
     return NextResponse.json({ error: "Unauthorised" }, { status: 401 });
   }
 

@@ -22,6 +22,8 @@ export function safeHref(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const href = value.trim();
   if (!href || href.length > 2048) return null;
+  // Browsers treat "\" like "/" and ignore tabs/newlines, so "/\evil.com" would leave the site.
+  if (/[\\\x00-\x1f\x7f]/.test(href)) return null;
   if (href.startsWith("/") && !href.startsWith("//")) return href;
   if (href.startsWith("#")) return href;
   try {

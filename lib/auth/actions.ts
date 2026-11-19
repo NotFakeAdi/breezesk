@@ -5,10 +5,10 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { logActivity } from "../activity";
-import { hmac } from "./crypto";
 import { getDummyHash, hashPassword, needsRehash, verifyPassword } from "./password";
-import { isLoginThrottled, recordLoginAttempt } from "./rate-limit";
-import { clientIp, createSession, invalidateCurrentSession } from "./session";
+import { isTrustedDevice, trustThisDevice } from "./device";
+import { beginPasswordAttempt, completeSignIn } from "./rate-limit";
+import { clientNetworkHash, createSession, invalidateCurrentSession } from "./session";
 
 export type LoginState = { error?: string; email?: string } | undefined;
 
@@ -33,21 +33,27 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
   const email = typeof formData.get("email") === "string" ? String(formData.get("email")).slice(0, 254) : "";
   if (!parsed.success) return { error: "Enter your email and password.", email };
 
-  const ipHash = hmac(await clientIp());
-  if (await isLoginThrottled(parsed.data.email, ipHash)) {
+  const identifier = parsed.data.email;
+  const gate = await beginPasswordAttempt({
+    identifier,
+    ipHash: await clientNetworkHash(),
+    trustedDevice: await isTrustedDevice(identifier),
+  });
+  if (!gate.allowed) {
     return { error: "Too many attempts. Wait 15 minutes and try again.", email };
   }
 
-  const user = await db().query.users.findFirst({ where: eq(schema.users.email, parsed.data.email) });
+  const user = await db().query.users.findFirst({ where: eq(schema.users.email, identifier) });
   // Always run a hash comparison so timing does not reveal whether the account exists.
   const valid = await verifyPassword(parsed.data.password, user?.passwordHash ?? (await getDummyHash()));
 
   if (!user || !valid) {
-    await recordLoginAttempt(parsed.data.email, ipHash, false);
+    // The attempt was already recorded as a failure when it was reserved.
     return { error: "That email and password combination is not correct.", email };
   }
 
-  await recordLoginAttempt(parsed.data.email, ipHash, true);
+  await completeSignIn(gate.attemptId, identifier);
+  await trustThisDevice(identifier);
   const updates: Partial<typeof schema.users.$inferInsert> = { lastLoginAt: new Date() };
   if (needsRehash(user.passwordHash)) updates.passwordHash = await hashPassword(parsed.data.password);
   await db().update(schema.users).set(updates).where(eq(schema.users.id, user.id));

@@ -22,7 +22,7 @@ const schema = z.object({
   S3_SECRET_ACCESS_KEY: z.string().optional(),
   S3_PUBLIC_URL: z.string().optional(),
   LOCAL_DATA_DIR: z.string().optional(),
-  CRON_SECRET: z.string().optional(),
+  CRON_SECRET: z.string().min(32, "CRON_SECRET must be at least 32 characters").optional(),
 });
 
 export type Env = z.infer<typeof schema>;

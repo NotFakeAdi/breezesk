@@ -45,3 +45,15 @@ describe("tokens", () => {
     expect(sha256Hex("abc")).toBe("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
   });
 });
+
+describe("network bucketing", async () => {
+  const { networkOf } = await import("@/lib/auth/session");
+  it("keeps IPv4 and collapses IPv6 to its /64", () => {
+    expect(networkOf("203.0.113.9")).toBe("203.0.113.9");
+    expect(networkOf("::ffff:203.0.113.9")).toBe("203.0.113.9");
+    expect(networkOf("2001:db8:abcd:12:1:2:3:4")).toBe("2001:db8:abcd:12::/64");
+    expect(networkOf("2001:db8:abcd:12::9")).toBe("2001:db8:abcd:12::/64");
+    expect(networkOf("2001:0db8::1")).toBe("2001:db8:0:0::/64");
+    expect(networkOf("2001:db8:abcd:12::9")).toBe(networkOf("2001:db8:abcd:12:ffff::1"));
+  });
+});

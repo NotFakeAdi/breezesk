@@ -9,6 +9,8 @@ import { publicArticleWhere } from "@/lib/articles/service";
  * No IP addresses, user agents, cookies or identifiers are stored.
  */
 
+const MAX_REFERRERS_PER_DAY = 500;
+
 const BOT = /bot|crawl|spider|slurp|bingpreview|facebookexternalhit|embedly|quora link preview|whatsapp|telegrambot|discordbot|headless|lighthouse|pingdom|uptime|monitor|curl|wget|python-requests|go-http-client|axios|node-fetch/i;
 
 function pathGroup(path: string): string | null {
@@ -38,8 +40,11 @@ export async function POST(request: NextRequest) {
   try {
     const ua = request.headers.get("user-agent") ?? "";
     if (!ua || BOT.test(ua) || request.headers.get("sec-purpose")?.includes("prefetch")) return ok;
+    // Same-origin browser requests only (sendBeacon/fetch always send Origin on POST).
     const origin = request.headers.get("origin");
-    if (origin && origin !== request.nextUrl.origin) return ok;
+    if (origin !== request.nextUrl.origin) return ok;
+    const site = request.headers.get("sec-fetch-site");
+    if (site && site !== "same-origin") return ok;
 
     const raw = await request.text();
     if (raw.length > 1000) return ok;
@@ -83,13 +88,13 @@ export async function POST(request: NextRequest) {
     if (typeof body.referrer === "string" && /^[a-z0-9.-]{1,253}$/i.test(body.referrer)) {
       const host = body.referrer.toLowerCase().replace(/^www\./, "");
       if (host !== request.nextUrl.hostname) {
-        await database
-          .insert(schema.referrersDaily)
-          .values({ day, host, views: 1 })
-          .onConflictDoUpdate({
-            target: [schema.referrersDaily.day, schema.referrersDaily.host],
-            set: { views: sql`${schema.referrersDaily.views} + 1` },
-          });
+        // Existing hosts are always counted; at most MAX_REFERRERS_PER_DAY new hosts per day (spam guard).
+        await database.execute(sql`
+          INSERT INTO referrers_daily (day, host, views)
+          SELECT ${day}, ${host}, 1
+          WHERE EXISTS (SELECT 1 FROM referrers_daily WHERE day = ${day} AND host = ${host})
+             OR (SELECT count(*) FROM referrers_daily WHERE day = ${day}) < ${MAX_REFERRERS_PER_DAY}
+          ON CONFLICT (day, host) DO UPDATE SET views = referrers_daily.views + 1`);
       }
     }
   } catch {

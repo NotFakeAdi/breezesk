@@ -24,6 +24,9 @@ describe("safeHref", () => {
     expect(safeHref("vbscript:msgbox")).toBeNull();
     expect(safeHref("//evil.example")).toBeNull();
     expect(safeHref(42)).toBeNull();
+    expect(safeHref(String.raw`/\evil.example`)).toBeNull();
+    expect(safeHref("/\t/evil.example")).toBeNull();
+    expect(safeHref("https://ok.example/\npath")).toBeNull();
   });
 });
 

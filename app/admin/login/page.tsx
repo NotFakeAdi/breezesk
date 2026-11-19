@@ -8,7 +8,8 @@ import { LoginForm } from "./login-form";
 export const metadata: Metadata = { title: "Sign in" };
 
 async function RedirectIfSignedIn() {
-  if (await getCurrentSession()) redirect("/admin");
+  const session = await getCurrentSession();
+  if (session?.user.role === "owner") redirect("/admin");
   return null;
 }
 

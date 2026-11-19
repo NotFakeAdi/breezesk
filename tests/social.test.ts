@@ -17,7 +17,7 @@ import {
   toPresence,
   type LanyardPresence,
 } from "@/lib/discord";
-import { SOCIAL_LABELS, SOCIAL_PLATFORMS, socialSchema, type SocialSettings } from "@/lib/settings/schema";
+import { DEFAULT_SOCIAL_LINKS, SOCIAL_LABELS, SOCIAL_PLATFORMS, socialSchema, type SocialSettings } from "@/lib/settings/schema";
 
 const OWNER = "514455600508436491";
 
@@ -30,7 +30,8 @@ describe("social settings schema", () => {
   });
 
   it("defaults to the owner's Discord ID", () => {
-    expect(socialSchema.parse({})).toEqual({ links: [], discordId: OWNER });
+    expect(socialSchema.parse({})).toEqual({ links: DEFAULT_SOCIAL_LINKS, discordId: OWNER });
+    expect(DEFAULT_SOCIAL_LINKS.map((l) => l.url)).toEqual(["https://x.com/breezesk_", "https://t.me/breezesk", `https://discord.com/users/${OWNER}`]);
     expect(socialSchema.safeParse({ discordId: OWNER }).success).toBe(true);
   });
 

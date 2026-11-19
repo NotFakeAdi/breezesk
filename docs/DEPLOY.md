@@ -66,7 +66,8 @@ Remove-Item .env.production.local
 ```
 
 With `--env-file` (or `ENV_FILE`), the scripts load only that file and print the database host they're using. `npm.cmd` avoids PowerShell's script-execution policy, which blocks `npm.ps1` on some machines.
-- `db:seed` creates the default categories, navigation and homepage layout. It never adds sample content.
+- `db:seed` creates the default categories, navigation and homepage layout. It adds no sample content unless asked.
+- Optional: `npm.cmd run db:seed -- --demo --allow-remote --env-file=.env.production.local` loads 18 labelled sample articles to preview the design; delete them from the admin panel or with `--remove-demo --allow-remote`.
 - `admin:create` asks for your password with typing hidden.
 
 ## 7. Check

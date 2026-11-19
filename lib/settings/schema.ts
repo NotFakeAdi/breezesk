@@ -66,7 +66,7 @@ export const generalSchema = z.object({
     .trim()
     .max(30)
     .regex(/^@?[A-Za-z0-9_]*$/, "Letters, numbers and underscores only")
-    .default(""),
+    .default("breezesk_"),
   defaultOgImageId: uuid.nullable().default(null),
   footerNote: z.string().trim().max(300).default("Written and edited by me, independently."),
   disclaimer: z
@@ -117,6 +117,13 @@ export const SOCIAL_LABELS: Record<(typeof SOCIAL_PLATFORMS)[number], string> = 
   website: "Website",
 };
 
+/** The owner's profiles, used until Settings → Social is saved. Add an email there (mailto:) when ready. */
+export const DEFAULT_SOCIAL_LINKS: { platform: (typeof SOCIAL_PLATFORMS)[number]; url: string }[] = [
+  { platform: "x", url: "https://x.com/breezesk_" },
+  { platform: "telegram", url: "https://t.me/breezesk" },
+  { platform: "discord", url: "https://discord.com/users/514455600508436491" },
+];
+
 export const socialSchema = z.object({
   links: z
     .array(
@@ -132,7 +139,7 @@ export const socialSchema = z.object({
       }),
     )
     .max(12)
-    .default([]),
+    .default(DEFAULT_SOCIAL_LINKS),
   /** Numeric Discord user ID for the live presence widget (via Lanyard). Empty hides it. */
   discordId: z
     .string()

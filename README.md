@@ -52,11 +52,11 @@ npm run dev                         # http://localhost:3000  ·  CMS at /admin
 Optional sample content for reviewing the layout locally:
 
 ```bash
-npm run db:seed -- --demo          # 6 sample articles + generated images, tagged "sample"
+npm run db:seed -- --demo          # 18 sample articles (3 per section) + generated images, tagged "sample"
 npm run db:seed -- --remove-demo   # remove them again
 ```
 
-Sample articles are clearly labelled, and demo mode refuses to run against a non-local database.
+Sample articles are clearly labelled, and demo mode refuses to run against a non-local database unless you add `--allow-remote` (see docs/DEPLOY.md). Each sample can also be deleted from the admin panel.
 
 ---
 

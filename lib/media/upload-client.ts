@@ -11,17 +11,29 @@ export async function uploadImage(file: File, onProgress?: (fraction: number) =>
   if (!created.ok) throw new Error(created.error);
   const { mediaId, target } = created.data;
 
-  await new Promise<void>((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open(target.method, target.url);
-    for (const [k, v] of Object.entries(target.headers)) xhr.setRequestHeader(k, v);
-    xhr.upload.onprogress = (e) => {
-      if (e.lengthComputable) onProgress?.(e.loaded / e.total);
-    };
-    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`Upload failed (${xhr.status}).`)));
-    xhr.onerror = () => reject(new Error("Upload failed. Check your connection (and the bucket's CORS settings)."));
-    xhr.send(file);
-  });
+  if (target.method === "BLOB") {
+    // Vercel Blob: upload straight to the store with a token scoped to this one file.
+    const { put } = await import("@vercel/blob/client");
+    await put(target.pathname, file, {
+      access: "public",
+      token: target.token,
+      contentType: target.contentType,
+      onUploadProgress: (e) => onProgress?.(e.percentage / 100),
+    });
+  } else {
+    // R2 / local: PUT to a presigned (or locally signed) URL.
+    await new Promise<void>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open(target.method, target.url);
+      for (const [k, v] of Object.entries(target.headers)) xhr.setRequestHeader(k, v);
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) onProgress?.(e.loaded / e.total);
+      };
+      xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`Upload failed (${xhr.status}).`)));
+      xhr.onerror = () => reject(new Error("Upload failed. Check your connection (and the bucket's CORS settings)."));
+      xhr.send(file);
+    });
+  }
 
   const finalized = await finalizeUploadAction(mediaId);
   if (!finalized.ok) throw new Error(finalized.error);

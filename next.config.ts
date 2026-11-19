@@ -11,6 +11,10 @@ const mediaOrigin = (() => {
   }
 })();
 
+/** Vercel Blob serves public objects from <storeId>.public.blob.vercel-storage.com; browsers upload via vercel.com/api/blob. */
+const usesBlob = process.env.STORAGE_DRIVER === "blob";
+const BLOB_HOST = "*.public.blob.vercel-storage.com";
+
 const uploadOrigin = (() => {
   try {
     return process.env.S3_ENDPOINT ? new URL(process.env.S3_ENDPOINT).origin : null;
@@ -28,9 +32,9 @@ const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: blob: https://i.ytimg.com${mediaOrigin ? ` ${mediaOrigin.origin}` : ""}`,
+  `img-src 'self' data: blob: https://i.ytimg.com${mediaOrigin ? ` ${mediaOrigin.origin}` : ""}${usesBlob ? ` https://${BLOB_HOST}` : ""}`,
   "font-src 'self' data:",
-  `connect-src 'self'${uploadOrigin ? ` ${uploadOrigin} https://*.r2.cloudflarestorage.com` : ""}${isDev ? " ws:" : ""}`,
+  `connect-src 'self'${uploadOrigin ? ` ${uploadOrigin} https://*.r2.cloudflarestorage.com` : ""}${usesBlob ? " https://vercel.com https://*.blob.vercel-storage.com" : ""}${isDev ? " ws:" : ""}`,
   "frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://s.tradingview.com https://www.tradingview-widget.com",
   "media-src 'self'",
   "object-src 'none'",
@@ -65,6 +69,7 @@ const nextConfig: NextConfig = {
             },
           ]
         : []),
+      ...(usesBlob ? [{ protocol: "https" as const, hostname: BLOB_HOST, pathname: "/media/**" }] : []),
     ],
   },
   experimental: {

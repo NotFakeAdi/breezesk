@@ -35,13 +35,22 @@ export function safeHref(value: unknown): string | null {
   return null;
 }
 
-/** Images may only come from our own media route or the configured public bucket URL. */
+/** Public base of the Vercel Blob store (mirrors lib/storage), or null when not configured. */
+function blobBase(): string | null {
+  if (process.env.BLOB_PUBLIC_URL) return process.env.BLOB_PUBLIC_URL;
+  const storeId = process.env.BLOB_READ_WRITE_TOKEN?.split("_")[3];
+  return storeId ? `https://${storeId.toLowerCase()}.public.blob.vercel-storage.com` : null;
+}
+
+/** Images may only come from our own media route or the configured public storage URL. */
 export function safeImageSrc(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const src = value.trim();
   if (src.startsWith("/media/") && !src.includes("..")) return src;
-  const publicBase = process.env.NEXT_PUBLIC_MEDIA_URL || process.env.S3_PUBLIC_URL;
-  if (publicBase && src.startsWith(publicBase.replace(/\/+$/, "") + "/")) {
+  const bases = [process.env.NEXT_PUBLIC_MEDIA_URL, process.env.S3_PUBLIC_URL, blobBase()]
+    .filter((b): b is string => !!b)
+    .map((b) => `${b.replace(/\/+$/, "")}/`);
+  if (bases.some((base) => src.startsWith(base))) {
     try {
       const url = new URL(src);
       if (url.protocol === "https:" || url.protocol === "http:") return url.toString();

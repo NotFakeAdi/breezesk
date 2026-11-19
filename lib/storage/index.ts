@@ -14,6 +14,10 @@ import { generateToken, hmac } from "../auth/crypto";
 
 /**
  * Object storage abstraction.
+ *  - `blob`: Vercel Blob (default on Vercel). The store is created inside the
+ *    Vercel project and BLOB_READ_WRITE_TOKEN is injected automatically.
+ *    Browsers upload directly with a short-lived client token scoped to one
+ *    pathname, content type and size; unprocessed uploads expire after a day.
  *  - `s3`: Cloudflare R2 (or any S3-compatible store). Browsers upload directly
  *    with short-lived presigned PUT URLs; the bucket is served publicly from
  *    S3_PUBLIC_URL (e.g. an R2 custom domain).
@@ -22,10 +26,14 @@ import { generateToken, hmac } from "../auth/crypto";
  *    Development only — serverless hosts have no persistent disk.
  */
 
-export type UploadTarget = { url: string; method: "PUT"; headers: Record<string, string> };
+export type UploadTarget =
+  | { method: "PUT"; url: string; headers: Record<string, string> }
+  | { method: "BLOB"; pathname: string; token: string; contentType: string };
+
+export type StorageDriver = "local" | "s3" | "blob";
 
 export interface Storage {
-  driver: "local" | "s3";
+  driver: StorageDriver;
   createUploadTarget(key: string, contentType: string, size: number): Promise<UploadTarget>;
   get(key: string): Promise<Buffer | null>;
   put(key: string, body: Buffer, contentType: string): Promise<void>;
@@ -171,12 +179,93 @@ const s3Storage: Storage = {
   },
 };
 
-export function storage(): Storage {
-  const driver = process.env.STORAGE_DRIVER === "s3" ? "s3" : "local";
-  if (driver === "local" && process.env.VERCEL) {
-    throw new Error("Local storage cannot be used on Vercel. Set STORAGE_DRIVER=s3 and the S3_* variables.");
+/* -------------------------------- blob ----------------------------------- */
+
+function blobToken(): string {
+  const token = process.env.BLOB_READ_WRITE_TOKEN;
+  if (!token) {
+    throw new Error(
+      "STORAGE_DRIVER=blob requires BLOB_READ_WRITE_TOKEN. Create a Blob store in the Vercel project (Storage → Blob) — Vercel adds the token automatically.",
+    );
   }
-  return driver === "s3" ? s3Storage : localStorage;
+  return token;
+}
+
+/**
+ * Public base URL of the store. Read-write tokens look like
+ * `vercel_blob_rw_<storeId>_<secret>` and public objects are served from
+ * `https://<storeId>.public.blob.vercel-storage.com`. BLOB_PUBLIC_URL overrides.
+ */
+export function blobPublicBase(): string {
+  if (process.env.BLOB_PUBLIC_URL) return process.env.BLOB_PUBLIC_URL.replace(/\/+$/, "");
+  const storeId = blobToken().split("_")[3];
+  if (!storeId) throw new Error("Unrecognised BLOB_READ_WRITE_TOKEN format; set BLOB_PUBLIC_URL.");
+  return `https://${storeId.toLowerCase()}.public.blob.vercel-storage.com`;
+}
+
+const blobStorage: Storage = {
+  driver: "blob",
+  async createUploadTarget(key, contentType, size) {
+    const { generateClientTokenFromReadWriteToken } = await import("@vercel/blob/client");
+    const token = await generateClientTokenFromReadWriteToken({
+      token: blobToken(),
+      pathname: key,
+      allowedContentTypes: [contentType],
+      maximumSizeInBytes: size,
+      validUntil: Date.now() + 10 * 60 * 1000,
+      addRandomSuffix: false,
+      allowOverwrite: false,
+      // Unprocessed originals (which may still carry EXIF/GPS) delete themselves.
+      ttlDays: 1,
+    });
+    return { method: "BLOB", pathname: key, token, contentType };
+  },
+  async get(key) {
+    const { get } = await import("@vercel/blob");
+    try {
+      const res = await get(key, { access: "public", token: blobToken(), useCache: false });
+      if (!res || !res.stream) return null;
+      return Buffer.from(await new Response(res.stream).arrayBuffer());
+    } catch {
+      return null;
+    }
+  },
+  async put(key, body, contentType) {
+    const { put } = await import("@vercel/blob");
+    await put(key, body, {
+      access: "public",
+      token: blobToken(),
+      contentType,
+      addRandomSuffix: false,
+      allowOverwrite: true,
+      cacheControlMaxAge: 31536000,
+    });
+  },
+  async delete(key) {
+    const { del } = await import("@vercel/blob");
+    await del(key, { token: blobToken() });
+  },
+  async exists(key) {
+    const { head } = await import("@vercel/blob");
+    try {
+      await head(key, { token: blobToken() });
+      return true;
+    } catch {
+      return false;
+    }
+  },
+  publicUrl(key) {
+    return `${blobPublicBase()}/${key}`;
+  },
+};
+
+export function storage(): Storage {
+  const configured = process.env.STORAGE_DRIVER;
+  const driver: StorageDriver = configured === "s3" || configured === "blob" ? configured : "local";
+  if (driver === "local" && process.env.VERCEL) {
+    throw new Error("Local storage cannot be used on Vercel. Set STORAGE_DRIVER=blob (Vercel Blob) or s3 (R2).");
+  }
+  return driver === "blob" ? blobStorage : driver === "s3" ? s3Storage : localStorage;
 }
 
 export function publicMediaUrl(storageKey: string): string {

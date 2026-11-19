@@ -20,7 +20,7 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for conventions and design de
 | Animation | Motion |
 | Database | PostgreSQL, Drizzle ORM, SQL migrations in `drizzle/` |
 | Editor | Tiptap 3, stored as structured JSON |
-| Media | Cloudflare R2 (S3 API) with presigned uploads; local disk in development |
+| Media | Vercel Blob (or Cloudflare R2) with direct browser uploads; local disk in development |
 | Auth | Database sessions, scrypt password hashing, login throttling |
 | Tests | Vitest (unit tests and Postgres integration tests) |
 | Hosting | Vercel |
@@ -70,8 +70,9 @@ Every variable is documented in [`.env.example`](.env.example). The important on
 | `AUTH_SECRET` | 32+ random characters. Keys IP hashes and signs local upload URLs. |
 | `NEXT_PUBLIC_SITE_URL` | Canonical public URL, used for SEO, RSS and the sitemap. |
 | `NEXT_PUBLIC_SITE_TIMEZONE` | Time zone used to display dates. |
-| `STORAGE_DRIVER` | `local` (development) or `s3` (R2, required on Vercel). |
-| `S3_*` | R2 endpoint, bucket, keys and public URL. |
+| `STORAGE_DRIVER` | `local` (development), `blob` (Vercel Blob, recommended) or `s3` (R2). |
+| `BLOB_READ_WRITE_TOKEN` | Added automatically when a Blob store is connected. |
+| `S3_*` | Only for R2: endpoint, bucket, keys and public URL. |
 | `CRON_SECRET` | Protects the scheduled-publishing endpoint. |
 
 ---
@@ -97,7 +98,7 @@ For production, run it once from your machine with `DATABASE_URL` pointing at th
 
 ---
 
-## Deployment (Vercel + Neon/Postgres + Cloudflare R2)
+## Deployment (Vercel + Neon Postgres + Vercel Blob)
 
 Step-by-step checklist: [`docs/DEPLOY.md`](docs/DEPLOY.md).
 

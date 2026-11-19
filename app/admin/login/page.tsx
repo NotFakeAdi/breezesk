@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { getCurrentSession } from "@/lib/auth/session";
@@ -37,9 +38,9 @@ export default function LoginPage({ searchParams }: PageProps<"/admin/login">) {
         </div>
       </div>
       <footer className="container-page border-t border-rule-soft py-4">
-        <a href="/" className="meta hover:text-ink">
+        <Link href="/" className="meta hover:text-ink">
           ← Back to the magazine
-        </a>
+        </Link>
       </footer>
     </main>
   );

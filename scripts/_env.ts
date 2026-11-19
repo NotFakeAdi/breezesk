@@ -3,13 +3,14 @@
  * itself for the app). Variables already set in the process always win.
  *
  *  - Default: `.env.local`, then `.env`.
- *  - `ENV_FILE=<path>`: load ONLY that file (used to run seed/admin commands
+ *  - `ENV_FILE=<path>` or `--env-file=<path>`: load ONLY that file (used to run seed/admin commands
  *    against production with `vercel env pull` output), and fail if it is missing.
  */
 import fs from "node:fs";
 import path from "node:path";
 
-const explicit = process.env.ENV_FILE;
+const explicit =
+  process.argv.find((a) => a.startsWith("--env-file="))?.slice("--env-file=".length) || process.env.ENV_FILE;
 if (explicit) {
   const full = path.resolve(process.cwd(), explicit);
   if (!fs.existsSync(full)) {

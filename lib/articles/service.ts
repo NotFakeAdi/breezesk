@@ -129,20 +129,19 @@ async function uniqueSlug(tx: Tx | Database, articleId: string | null, desired: 
 /** Drops references to categories, tags and media that no longer exist. */
 async function sanitizeRefs(tx: Tx, state: EditorState): Promise<EditorState> {
   const mediaIds = [state.coverImageId, state.ogImageId].filter((v): v is string => !!v);
-  const [cats, tagRows, mediaRows] = await Promise.all([
-    state.categoryId
-      ? tx.select({ id: schema.categories.id }).from(schema.categories).where(eq(schema.categories.id, state.categoryId))
-      : Promise.resolve([]),
-    state.tagIds.length
-      ? tx.select({ id: schema.tags.id }).from(schema.tags).where(inArray(schema.tags.id, state.tagIds))
-      : Promise.resolve([]),
-    mediaIds.length
-      ? tx
-          .select({ id: schema.media.id })
-          .from(schema.media)
-          .where(and(inArray(schema.media.id, mediaIds), eq(schema.media.status, "ready")))
-      : Promise.resolve([]),
-  ]);
+  // Sequential on purpose: a transaction holds a single connection.
+  const cats = state.categoryId
+    ? await tx.select({ id: schema.categories.id }).from(schema.categories).where(eq(schema.categories.id, state.categoryId))
+    : [];
+  const tagRows = state.tagIds.length
+    ? await tx.select({ id: schema.tags.id }).from(schema.tags).where(inArray(schema.tags.id, state.tagIds))
+    : [];
+  const mediaRows = mediaIds.length
+    ? await tx
+        .select({ id: schema.media.id })
+        .from(schema.media)
+        .where(and(inArray(schema.media.id, mediaIds), eq(schema.media.status, "ready")))
+    : [];
   const validTags = new Set(tagRows.map((t) => t.id));
   const validMedia = new Set(mediaRows.map((m) => m.id));
   return {
@@ -314,7 +313,7 @@ export async function listAdminArticles(filter: AdminArticleFilter = {}) {
     filter.featured ? eq(schema.articles.featured, true) : undefined,
     q ? or(ilike(schema.articles.title, `%${q}%`), ilike(schema.articles.excerpt, `%${q}%`), ilike(schema.articles.slug, `%${q}%`)) : undefined,
   );
-  const views = sql<number>`coalesce((select sum(v.views) from article_views_daily v where v.article_id = ${schema.articles.id}), 0)::int`;
+  const views = sql<number>`coalesce((select sum(v.views) from article_views_daily v where v.article_id = "articles"."id"), 0)::int`;
   const order =
     filter.sort === "title"
       ? [asc(schema.articles.title)]

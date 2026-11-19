@@ -1,6 +1,11 @@
 /** URL slugs: lowercase ASCII, hyphen-separated, max 80 chars. Client- and server-safe. */
 export function slugify(input: string, max = 80): string {
   return input
+    .replace(/ß/g, "ss")
+    .replace(/[æÆ]/g, "ae")
+    .replace(/[øØ]/g, "o")
+    .replace(/[œŒ]/g, "oe")
+    .replace(/[łŁ]/g, "l")
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()

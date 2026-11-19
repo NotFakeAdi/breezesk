@@ -1,0 +1,52 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { ArticleListing, ListingHeader, ListingSkeleton } from "@/components/site/Listing";
+import { parsePage } from "@/components/site/Pagination";
+import { plural } from "@/lib/format";
+import { getPopularTags, getTagPage } from "@/lib/public/queries";
+
+export async function generateStaticParams() {
+  const tags = await getPopularTags(50);
+  return tags.length ? tags.map((t) => ({ slug: t.slug })) : [{ slug: "__placeholder__" }];
+}
+
+export async function generateMetadata({ params }: PageProps<"/tag/[slug]">): Promise<Metadata> {
+  const { slug } = await params;
+  const data = await getTagPage(slug, 1);
+  if (!data) return { title: "Not found", robots: { index: false } };
+  return {
+    title: `#${data.tag.name}`,
+    description: data.tag.description || `Articles tagged ${data.tag.name}.`,
+    alternates: { canonical: `/tag/${slug}` },
+  };
+}
+
+async function Articles({ slug, searchParams }: { slug: string; searchParams: PageProps<"/tag/[slug]">["searchParams"] }) {
+  const page = parsePage((await searchParams).page);
+  const data = await getTagPage(slug, page);
+  if (!data) return null;
+  return (
+    <ArticleListing
+      articles={data.articles}
+      page={page}
+      pages={data.pages}
+      makeHref={(p) => (p === 1 ? `/tag/${slug}` : `/tag/${slug}?page=${p}`)}
+      empty="No published articles carry this tag yet."
+    />
+  );
+}
+
+export default async function TagPage({ params, searchParams }: PageProps<"/tag/[slug]">) {
+  const { slug } = await params;
+  const data = await getTagPage(slug, 1);
+  if (!data) notFound();
+  return (
+    <>
+      <ListingHeader eyebrow="Tag" title={`#${data.tag.name}`} description={data.tag.description} aside={plural(data.total, "article")} />
+      <Suspense fallback={<ListingSkeleton />}>
+        <Articles slug={slug} searchParams={searchParams} />
+      </Suspense>
+    </>
+  );
+}

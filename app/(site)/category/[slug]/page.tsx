@@ -1,0 +1,58 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { ArticleListing, ListingHeader, ListingSkeleton } from "@/components/site/Listing";
+import { parsePage } from "@/components/site/Pagination";
+import { plural } from "@/lib/format";
+import { getCategories, getCategoryPage } from "@/lib/public/queries";
+
+export async function generateStaticParams() {
+  const categories = await getCategories();
+  return categories.length ? categories.map((c) => ({ slug: c.slug })) : [{ slug: "__placeholder__" }];
+}
+
+export async function generateMetadata({ params }: PageProps<"/category/[slug]">): Promise<Metadata> {
+  const { slug } = await params;
+  const data = await getCategoryPage(slug, 1);
+  if (!data) return { title: "Not found", robots: { index: false } };
+  return {
+    title: data.category.name,
+    description: data.category.description || `Writing on ${data.category.name}.`,
+    alternates: { canonical: `/category/${slug}` },
+    openGraph: { title: data.category.name, url: `/category/${slug}` },
+  };
+}
+
+async function Articles({ slug, searchParams }: { slug: string; searchParams: PageProps<"/category/[slug]">["searchParams"] }) {
+  const page = parsePage((await searchParams).page);
+  const data = await getCategoryPage(slug, page);
+  if (!data) return null;
+  return (
+    <ArticleListing
+      articles={data.articles}
+      page={page}
+      pages={data.pages}
+      makeHref={(p) => (p === 1 ? `/category/${slug}` : `/category/${slug}?page=${p}`)}
+      empty="Nothing has been published in this section yet."
+    />
+  );
+}
+
+export default async function CategoryPage({ params, searchParams }: PageProps<"/category/[slug]">) {
+  const { slug } = await params;
+  const data = await getCategoryPage(slug, 1);
+  if (!data) notFound();
+  return (
+    <>
+      <ListingHeader
+        eyebrow="Section"
+        title={data.category.name}
+        description={data.category.description}
+        aside={plural(data.total, "article")}
+      />
+      <Suspense fallback={<ListingSkeleton />}>
+        <Articles slug={slug} searchParams={searchParams} />
+      </Suspense>
+    </>
+  );
+}

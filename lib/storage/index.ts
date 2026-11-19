@@ -82,7 +82,8 @@ const localStorage: Storage = {
     }
   },
   publicUrl(key) {
-    return `/media/${key}`;
+    // Keys look like `media/2026/11/<id>.jpg`, served by app/media/[...key]/route.ts.
+    return `/${key}`;
   },
 };
 

@@ -31,6 +31,7 @@ export const FIELD_LABELS: Record<string, string> = {
   links: "Social links",
   platform: "Platform",
   url: "Link",
+  discordId: "Discord user ID",
   // About
   title: "Title",
   intro: "Introduction",

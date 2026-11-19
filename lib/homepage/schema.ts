@@ -85,8 +85,8 @@ export const SECTION_META: Record<SectionType, { label: string; description: str
     defaultTitle: "",
   },
   categories: {
-    label: "Category navigation",
-    description: "A strip linking to every category, in your chosen order.",
+    label: "Category navigation (retired)",
+    description: "No longer shown: the header already lists every section. Safe to delete.",
     defaultTitle: "Sections",
   },
   featured: {

@@ -1,24 +1,29 @@
 import { cacheLife, cacheTag } from "next/cache";
 import Link from "next/link";
 import { TAGS } from "@/lib/cache";
-import { getCategories } from "@/lib/public/queries";
 import { getSiteSettings } from "@/lib/settings";
 import { SOCIAL_LABELS } from "@/lib/settings/schema";
+import { CopyEmail } from "./CopyEmail";
+import { DiscordPresence } from "./DiscordPresence";
+import { emailAddress, orderSocialLinks, SocialIcon } from "./SocialIcon";
 import { TwoTone } from "./TwoTone";
 
-/** Ink-black colophon: tagline, section index, links, wordmark and disclaimer. */
+/** Ink-black colophon: tagline, contact and socials, live Discord presence, wordmark and disclaimer. */
 export async function SiteFooter() {
   "use cache";
   cacheLife("editorial");
-  cacheTag(TAGS.settings, TAGS.taxonomy);
-  const [{ general, social }, categories] = await Promise.all([getSiteSettings(), getCategories()]);
+  cacheTag(TAGS.settings);
+  const { general, social } = await getSiteSettings();
   const year = new Date().getFullYear();
-  const heading = "label mb-4 flex items-center gap-2 text-paper/55";
+  const email = emailAddress(social.links);
+  // X, Telegram, Discord and Email first; Discord falls back to the presence ID's profile.
+  const links = orderSocialLinks(social.links, social.discordId);
+  const hasContact = !!email || links.length > 0;
 
   return (
     <footer className="mt-24 border-t border-paper/15 bg-ink text-paper selection:bg-paper selection:text-ink md:mt-32">
-      <div className="container-page grid gap-10 py-14 md:grid-cols-12 md:py-20">
-        <div className="md:col-span-5">
+      <div className="container-page grid gap-12 py-14 md:grid-cols-12 md:gap-x-10 md:py-20 lg:gap-x-8">
+        <div className="md:col-span-12 lg:col-span-5">
           <TwoTone
             as="p"
             text={general.tagline}
@@ -27,61 +32,77 @@ export async function SiteFooter() {
           />
           {general.footerNote ? <p className="mt-5 max-w-md text-sm leading-relaxed text-paper/60">{general.footerNote}</p> : null}
         </div>
-        <nav aria-label="Sections" className="md:col-span-3">
-          <h2 className={heading}>
-            <span aria-hidden className="size-1.5 bg-accent" />
-            Sections
-          </h2>
-          <ul className="space-y-2">
-            {categories.map((c) => (
-              <li key={c.id}>
-                <Link href={`/category/${c.slug}`} className="link-underline text-[0.9375rem] text-paper/90 hover:text-paper">
-                  {c.name}
+
+        {hasContact ? (
+          <section aria-labelledby="footer-contact" className="md:col-span-7 lg:col-span-4">
+            <h2 id="footer-contact" className="label mb-5 flex items-center gap-2 text-paper/55">
+              <span aria-hidden className="size-1.5 bg-accent" />
+              Get in touch
+            </h2>
+            {email ? (
+              <div className="flex items-center gap-3">
+                <a
+                  href={`mailto:${email}`}
+                  className="link-underline min-w-0 text-[1.375rem] font-medium leading-tight tracking-[-0.01em] text-paper wrap-anywhere md:text-[1.5rem]"
+                >
+                  {email}
+                </a>
+                <CopyEmail value={email} />
+              </div>
+            ) : null}
+            {links.length ? (
+              <ul aria-label="Elsewhere" className={`flex flex-wrap gap-2 ${email ? "mt-6" : ""}`}>
+                {links.map((s) => {
+                  const external = !s.url.startsWith("mailto:");
+                  return (
+                    <li key={`${s.platform}:${s.url}`}>
+                      <a
+                        href={s.url}
+                        {...(external ? { target: "_blank", rel: "noopener noreferrer me" } : {})}
+                        aria-label={SOCIAL_LABELS[s.platform]}
+                        className="grid size-10 place-items-center rounded-full border border-paper/20 text-paper/85 transition-colors hover:border-paper hover:bg-paper hover:text-ink focus-visible:border-paper"
+                      >
+                        <SocialIcon platform={s.platform} className="size-[18px]" />
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : null}
+          </section>
+        ) : null}
+
+        <div className={`md:col-span-5 lg:col-span-3 ${hasContact ? "" : "lg:col-start-10"}`}>
+          {social.discordId ? <DiscordPresence userId={social.discordId} variant="card" /> : null}
+          <nav aria-label="Browse" className={`flex flex-wrap items-baseline gap-x-3 gap-y-1 ${social.discordId ? "mt-6" : ""}`}>
+            <span aria-hidden className="label text-paper/40">
+              Browse
+            </span>
+            <ul className="flex flex-wrap items-baseline gap-x-2 text-[0.8125rem] text-paper/70">
+              <li>
+                <Link href="/archive" className="link-underline hover:text-paper">
+                  Archive
                 </Link>
-                {c.count ? <sup className="ml-1 font-mono text-[0.625rem] tabular text-paper/45">{c.count}</sup> : null}
               </li>
-            ))}
-          </ul>
-        </nav>
-        <nav aria-label="Browse" className="md:col-span-2">
-          <h2 className={heading}>Browse</h2>
-          <ul className="space-y-2 text-[0.9375rem] text-paper/90">
-            <li>
-              <Link href="/archive" className="link-underline hover:text-paper">
-                Archive
-              </Link>
-            </li>
-            <li>
-              <Link href="/search" className="link-underline hover:text-paper">
-                Search
-              </Link>
-            </li>
-            <li>
-              <Link href="/about" className="link-underline hover:text-paper">
-                About
-              </Link>
-            </li>
-            <li>
-              <a href="/feed.xml" className="link-underline hover:text-paper">
-                RSS feed
-              </a>
-            </li>
-          </ul>
-        </nav>
-        {social.links.length ? (
-          <nav aria-label="Elsewhere" className="md:col-span-2">
-            <h2 className={heading}>Elsewhere</h2>
-            <ul className="space-y-2 text-[0.9375rem] text-paper/90">
-              {social.links.map((s) => (
-                <li key={s.url}>
-                  <a href={s.url} target="_blank" rel="noopener noreferrer me" className="link-underline hover:text-paper">
-                    {SOCIAL_LABELS[s.platform]} ↗
-                  </a>
-                </li>
-              ))}
+              <li aria-hidden className="text-paper/30">
+                ·
+              </li>
+              <li>
+                <Link href="/about" className="link-underline hover:text-paper">
+                  About
+                </Link>
+              </li>
+              <li aria-hidden className="text-paper/30">
+                ·
+              </li>
+              <li>
+                <a href="/feed.xml" className="link-underline hover:text-paper">
+                  RSS
+                </a>
+              </li>
             </ul>
           </nav>
-        ) : null}
+        </div>
       </div>
 
       <div className="container-page overflow-hidden" aria-hidden>

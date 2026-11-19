@@ -88,21 +88,24 @@ export const navigationSchema = z.object({
   items: z.array(navItemSchema).max(10).default([]),
 });
 
+/** The main four (X, Telegram, Discord, Email) come first; the footer shows them in this order. */
 export const SOCIAL_PLATFORMS = [
   "x",
+  "telegram",
+  "discord",
+  "email",
   "instagram",
   "youtube",
   "github",
   "linkedin",
   "tradingview",
-  "telegram",
   "substack",
-  "email",
   "website",
 ] as const;
 
 export const SOCIAL_LABELS: Record<(typeof SOCIAL_PLATFORMS)[number], string> = {
   x: "X",
+  discord: "Discord",
   instagram: "Instagram",
   youtube: "YouTube",
   github: "GitHub",
@@ -130,6 +133,12 @@ export const socialSchema = z.object({
     )
     .max(12)
     .default([]),
+  /** Numeric Discord user ID for the live presence widget (via Lanyard). Empty hides it. */
+  discordId: z
+    .string()
+    .trim()
+    .regex(/^(\d{17,20})?$/, "Use your numeric Discord user ID")
+    .default("514455600508436491"),
 });
 
 export const aboutSchema = z.object({

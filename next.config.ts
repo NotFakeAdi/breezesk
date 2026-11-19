@@ -24,6 +24,13 @@ const uploadOrigin = (() => {
 })();
 
 /**
+ * Live Discord presence (components/site/DiscordPresence.tsx): Lanyard's REST
+ * API and socket, plus Discord avatars / Rich Presence art and Spotify covers.
+ */
+const PRESENCE_CONNECT = "https://api.lanyard.rest wss://api.lanyard.rest";
+const PRESENCE_IMAGES = "https://cdn.discordapp.com https://media.discordapp.net https://i.scdn.co";
+
+/**
  * Content Security Policy. Article content is rendered from structured JSON
  * (never raw HTML), so the CSP is a second line of defence. Inline scripts
  * are needed by Next.js' streaming runtime; everything else is locked down.
@@ -32,9 +39,9 @@ const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: blob: https://i.ytimg.com${mediaOrigin ? ` ${mediaOrigin.origin}` : ""}${usesBlob ? ` https://${BLOB_HOST}` : ""}`,
+  `img-src 'self' data: blob: https://i.ytimg.com ${PRESENCE_IMAGES}${mediaOrigin ? ` ${mediaOrigin.origin}` : ""}${usesBlob ? ` https://${BLOB_HOST}` : ""}`,
   "font-src 'self' data:",
-  `connect-src 'self'${uploadOrigin ? ` ${uploadOrigin} https://*.r2.cloudflarestorage.com` : ""}${usesBlob ? " https://vercel.com https://*.blob.vercel-storage.com" : ""}${isDev ? " ws:" : ""}`,
+  `connect-src 'self' ${PRESENCE_CONNECT}${uploadOrigin ? ` ${uploadOrigin} https://*.r2.cloudflarestorage.com` : ""}${usesBlob ? " https://vercel.com https://*.blob.vercel-storage.com" : ""}${isDev ? " ws:" : ""}`,
   "frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://s.tradingview.com https://www.tradingview-widget.com",
   "media-src 'self'",
   "object-src 'none'",

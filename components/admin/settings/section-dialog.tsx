@@ -252,8 +252,8 @@ function TypeFields(props: FieldsProps) {
     case "categories":
       return (
         <Notice>
-          This section links to every category, in the order set on the Categories page. Only the heading can be
-          changed here.
+          This section is no longer shown on the homepage: the header already lists every section, so it only
+          repeated it. You can delete it from the list.
         </Notice>
       );
 

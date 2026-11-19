@@ -17,7 +17,8 @@ import {
 import { absoluteUrl } from "@/lib/public/site";
 import { getSiteSettings } from "@/lib/settings";
 import { SOCIAL_LABELS } from "@/lib/settings/schema";
-import { Accent } from "../Accent";
+import { RisingHeadline } from "../Accent";
+import { DiscordPresence } from "../DiscordPresence";
 import { ArticleCard, ArticleGrid, SectionHeading } from "../ArticleCard";
 import { Reveal } from "../client";
 import { Faq } from "../Faq";
@@ -61,27 +62,10 @@ async function renderSection(section: HomepageSection, shown: Set<string>, isFir
       );
     }
 
-    case "categories": {
-      const categories = await getCategories();
-      if (!categories.length) return null;
-      return (
-        <section aria-label={section.title || "Sections"} className="container-page">
-          <ul className="-mx-[var(--gutter)] flex overflow-x-auto border-b border-ink px-[var(--gutter)] [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
-            {categories.map((c, i) => (
-              <li key={c.id} className={`shrink-0 border-rule-soft ${i ? "border-l" : ""}`}>
-                <Link
-                  href={`/category/${c.slug}`}
-                  className={`group flex items-baseline gap-1.5 py-3 px-4 sm:px-5 ${i ? "" : "pl-0! sm:pl-0"}`}
-                >
-                  <span className="label text-ink transition-colors group-hover:text-accent">{c.name}</span>
-                  {c.count ? <sup className="meta tabular">{c.count}</sup> : null}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      );
-    }
+    case "categories":
+      // Retired: the header already lists every section, so a second strip
+      // under the hero only repeated it. Kept as a type so saved layouts parse.
+      return null;
 
     case "featured": {
       const config = parseSectionConfig("featured", section.config);
@@ -212,7 +196,7 @@ async function renderSection(section: HomepageSection, shown: Set<string>, isFir
       if (!text) return null;
       return (
         <section className="container-page mt-20 md:mt-28">
-          <div className="grid gap-8 border-t border-ink pt-6 md:grid-cols-12">
+          <div className="scroll-reveal grid gap-8 border-t border-ink pt-6 md:grid-cols-12">
             <p className="label md:col-span-3">{section.title || "About"}</p>
             <div className="md:col-span-6">
               <p className="headline text-[1.9rem] leading-[1.15] md:text-[2.5rem]">{text}</p>
@@ -299,7 +283,7 @@ async function renderSection(section: HomepageSection, shown: Set<string>, isFir
       ];
       return (
         <section className="container-page mt-20 md:mt-28">
-          <div className="grid gap-6 border-t border-ink pt-6 lg:grid-cols-12">
+          <div className="scroll-reveal grid gap-6 border-t border-ink pt-6 lg:grid-cols-12">
             <TwoTone text={section.title || SECTION_META.numbers.defaultTitle} className={`${DISPLAY_HEADING} lg:col-span-8`} />
             {config.intro ? (
               <p className="max-w-md font-serif text-lg leading-snug text-ink-2 lg:col-span-4 lg:self-end">{config.intro}</p>
@@ -309,7 +293,7 @@ async function renderSection(section: HomepageSection, shown: Set<string>, isFir
             {figures.map((f, i) => (
               <div
                 key={f.label}
-                className={`flex flex-col-reverse gap-3 pr-4 ${i % 2 ? "border-l border-rule-soft pl-5 sm:pl-8" : ""} ${
+                className={`scroll-reveal flex flex-col-reverse gap-3 pr-4 ${i % 2 ? "border-l border-rule-soft pl-5 sm:pl-8" : ""} ${
                   i > 0 ? "lg:border-l lg:border-rule-soft lg:pl-8" : ""
                 }`}
               >
@@ -343,7 +327,7 @@ async function renderSection(section: HomepageSection, shown: Set<string>, isFir
       const period = { 7: "the last week", 30: "the last 30 days", 90: "the last three months", 365: "the last year" }[config.days];
       return (
         <section className="container-page mt-20 md:mt-28">
-          <div className="border-t border-ink pt-6">
+          <div className="scroll-reveal border-t border-ink pt-6">
             <TwoTone text={section.title || SECTION_META.popular.defaultTitle} className={DISPLAY_HEADING} />
           </div>
           <table className="mt-10 w-full border-collapse text-left">
@@ -366,7 +350,7 @@ async function renderSection(section: HomepageSection, shown: Set<string>, isFir
             </thead>
             <tbody>
               {cards.map((card, i) => (
-                <tr key={card.id} className="group relative border-b border-rule-soft transition-colors hover:bg-paper-2">
+                <tr key={card.id} className="scroll-reveal group relative border-b border-rule-soft transition-colors hover:bg-paper-2">
                   <td className="py-5 align-baseline md:py-6">
                     <span className="font-mono text-[1.35rem] leading-none tabular text-muted transition-colors group-hover:text-accent md:text-[2rem]">
                       {String(i + 1).padStart(2, "0")}
@@ -420,7 +404,7 @@ async function renderSection(section: HomepageSection, shown: Set<string>, isFir
           data-flush-footer
           className="relative isolate mt-20 overflow-hidden bg-[linear-gradient(135deg,color-mix(in_oklab,var(--accent)_30%,#05081c)_0%,color-mix(in_oklab,var(--accent)_75%,#05081c)_55%,var(--accent)_100%)] text-paper md:mt-28"
         >
-          <div className="container-page grid gap-12 py-16 md:py-24 lg:grid-cols-12 lg:gap-10">
+          <div className="scroll-reveal container-page grid gap-12 py-16 md:py-24 lg:grid-cols-12 lg:gap-10">
             <div className="lg:col-span-7">
               <TwoTone
                 text={section.title || SECTION_META.follow.defaultTitle}
@@ -470,11 +454,14 @@ async function renderSection(section: HomepageSection, shown: Set<string>, isFir
  * accent colour, and a standfirst, over a faint field of golden-ratio digits.
  */
 async function Hero({ config }: { config: SectionConfig<"masthead"> }) {
-  const [{ general }, stats] = await Promise.all([getSiteSettings(), getPublicStats()]);
+  const [{ general, social }, stats] = await Promise.all([getSiteSettings(), getPublicStats()]);
   const firstYear = stats.first ? new Date(stats.first).getUTCFullYear() : null;
   const latestYear = stats.latest ? new Date(stats.latest).getUTCFullYear() : null;
   const volume = firstYear && latestYear ? latestYear - firstYear + 1 : 1;
   const intro = config.intro || general.description;
+  const headline = config.headline || general.tagline;
+  // The intro and presence follow the last headline word in.
+  const after = (step: number) => ({ animationDelay: `${120 + headline.split(/\s+/).length * 55 + step * 140}ms` });
 
   return (
     <section
@@ -497,12 +484,22 @@ async function Hero({ config }: { config: SectionConfig<"masthead"> }) {
           id="masthead-title"
           className="display mt-7 max-w-5xl text-ink text-[clamp(2.6rem,min(7.4vw,10.5svh),6.25rem)]"
         >
-          <Accent text={config.headline || general.tagline} />
+          <RisingHeadline text={headline} />
         </h1>
         {intro ? (
-          <p className="mt-6 max-w-2xl text-balance font-serif text-[1.2rem] leading-snug text-ink-2 md:text-[1.4rem]">{intro}</p>
+          <p
+            className="mt-6 max-w-2xl animate-fade-up text-balance font-serif text-[1.2rem] leading-snug text-ink-2 md:text-[1.4rem]"
+            style={after(0)}
+          >
+            {intro}
+          </p>
         ) : null}
-        <span aria-hidden className="scroll-cue mt-10" />
+        {social.discordId ? (
+          <div className="mt-7 animate-fade-up" style={after(1)}>
+            <DiscordPresence userId={social.discordId} variant="pill" />
+          </div>
+        ) : null}
+        <span aria-hidden className="scroll-cue mt-10 animate-fade-up" style={after(2)} />
       </div>
     </section>
   );

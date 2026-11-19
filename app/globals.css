@@ -659,7 +659,7 @@ iframe {
   position: absolute;
   top: 0;
   left: 50%;
-  transform: translateX(-50%);
+  translate: -50% 0;
   margin: 0;
   font-family: var(--font-mono);
   font-size: max(7px, 0.79vw);
@@ -741,4 +741,110 @@ iframe {
    wins over the footer margin utility. */
 #main:has(> :last-child [data-flush-footer]) + footer {
   margin-top: 0;
+}
+
+/* ==========================================================================
+   Motion. CSS-only where possible, so nothing waits on JavaScript, and all of
+   it switches off for readers who ask their device for reduced motion.
+   ========================================================================== */
+
+/* Hero headline: each word rises out of a mask, in turn. */
+.word-mask {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+  padding-bottom: 0.1em;
+  margin-bottom: -0.1em;
+}
+.word-rise {
+  display: inline-block;
+  animation: word-rise 0.95s cubic-bezier(0.2, 0.7, 0.1, 1) both;
+  animation-delay: calc(var(--i, 0) * 55ms + 120ms);
+}
+@keyframes word-rise {
+  from {
+    transform: translateY(108%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+/* Digit field: fades in, then a slow shimmer of blue moves through it. */
+.digit-field {
+  background-size: 220% 100%;
+  animation:
+    field-in 1.8s ease both,
+    field-drift 18s ease-in-out 1.8s infinite alternate;
+}
+@keyframes field-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes field-drift {
+  from {
+    background-position: 0% 0;
+  }
+  to {
+    background-position: 100% 0;
+  }
+}
+
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    /* The field drifts down more slowly than the page as you scroll away. */
+    .digit-field {
+      animation:
+        field-in 1.8s ease both,
+        field-drift 18s ease-in-out 1.8s infinite alternate,
+        field-parallax linear both;
+      animation-timeline: auto, auto, scroll(root);
+      animation-range: normal, normal, 0 100vh;
+    }
+    /* The header gains a soft shadow once the page scrolls. */
+    .site-header {
+      animation: header-lift linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 140px;
+    }
+  }
+}
+@keyframes field-parallax {
+  to {
+    transform: translateY(22vh);
+  }
+}
+@keyframes header-lift {
+  to {
+    background-color: var(--paper);
+    box-shadow: 0 12px 32px -22px rgb(17 17 16 / 0.35);
+  }
+}
+
+/* Sections and cards fade up as they enter the viewport. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .scroll-reveal {
+      animation: reveal-up linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 45%;
+    }
+  }
+}
+@keyframes reveal-up {
+  from {
+    opacity: 0;
+    transform: translateY(32px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .digit-field {
+    animation: none;
+  }
 }

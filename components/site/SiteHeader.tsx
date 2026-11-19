@@ -9,7 +9,7 @@ export async function SiteHeader() {
   const [{ general, social }, nav] = await Promise.all([getSiteSettings(), getPrimaryNav()]);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-ink bg-paper/95 backdrop-blur-[2px] supports-[backdrop-filter]:bg-paper/90">
+    <header className="site-header sticky top-0 z-40 border-b border-ink bg-paper/95 backdrop-blur-[2px] supports-[backdrop-filter]:bg-paper/90">
       <a
         href="#main"
         className="label sr-only z-50 bg-ink px-3 py-2 text-paper focus:not-sr-only focus:absolute focus:left-3 focus:top-3"

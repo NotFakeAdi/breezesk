@@ -107,7 +107,7 @@ export function ArticleCard({
 
   if (variant === "row") {
     return (
-      <article className="group grid grid-cols-[2.25rem_1fr] gap-x-4 border-b border-rule-soft py-5 md:grid-cols-[3.5rem_1fr_11rem_7rem] md:items-baseline md:gap-x-6">
+      <article className="scroll-reveal group grid grid-cols-[2.25rem_1fr] gap-x-4 border-b border-rule-soft py-5 md:grid-cols-[3.5rem_1fr_11rem_7rem] md:items-baseline md:gap-x-6">
         <span className="meta tabular pt-1 text-ink">{String(index ?? 0).padStart(2, "0")}</span>
         <h3 className="headline text-[1.45rem] leading-[1.12] md:text-[1.8rem]">
           <Link href={href} className="decoration-1 underline-offset-[0.14em] group-hover:underline">
@@ -172,7 +172,7 @@ export function ArticleGrid({ cards }: { cards: Card[] }) {
   return (
     <div className="editorial-grid">
       {cards.map((card) => (
-        <div key={card.id}>
+        <div key={card.id} className="scroll-reveal">
           <ArticleCard card={card} />
         </div>
       ))}
@@ -182,7 +182,7 @@ export function ArticleGrid({ cards }: { cards: Card[] }) {
 
 export function SectionHeading({ title, href, linkLabel = "View all", count }: { title: string; href?: string; linkLabel?: string; count?: number }) {
   return (
-    <div className="mb-8 flex items-end justify-between gap-4 border-b border-ink pb-3 md:mb-10">
+    <div className="scroll-reveal mb-8 flex items-end justify-between gap-4 border-b border-ink pb-3 md:mb-10">
       <h2 className="label text-ink">
         <TwoTone as="span" text={title} />
         {typeof count === "number" ? <sup className="meta ml-1.5 align-super text-muted">{count}</sup> : null}

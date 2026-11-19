@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState, useTransition, type FormEvent } from "react";
 import { useToast } from "@/components/admin/toast";
-import { Button, EmptyState, Field, Input, Notice, Select } from "@/components/admin/ui";
+import { Button, EmptyState, Field, Input, Notice, Panel, Select } from "@/components/admin/ui";
 import { saveSocialSettingsAction } from "@/lib/admin/settings-actions";
 import { SOCIAL_LABELS, SOCIAL_PLATFORMS, socialSchema, type SocialSettings } from "@/lib/settings/schema";
 import { collectIssues } from "./issues";
@@ -16,6 +16,7 @@ const MAX_LINKS = 12;
 
 const PLACEHOLDERS: Record<Platform, string> = {
   x: "https://x.com/yourhandle",
+  discord: "https://discord.com/users/your-user-id",
   instagram: "https://instagram.com/yourhandle",
   youtube: "https://youtube.com/@yourchannel",
   github: "https://github.com/yourname",
@@ -28,24 +29,30 @@ const PLACEHOLDERS: Record<Platform, string> = {
 };
 
 const toPlain = (rows: Row[]) => rows.map(({ platform, url }) => ({ platform, url }));
+const snapshot = (value: Pick<SocialSettings, "links" | "discordId">) =>
+  JSON.stringify({ links: value.links, discordId: value.discordId });
 
-/** Edits the `social.links` list: platform + URL, in display order. */
+/** Edits `social`: the links list (platform + URL, in display order) and the Discord presence ID. */
 export function SocialForm({ initial }: { initial: SocialSettings }) {
   const toast = useToast();
   const uid = useId();
   const nextKey = useRef(0);
-  const [baseline, setBaseline] = useState(() => JSON.stringify(initial.links));
+  const [baseline, setBaseline] = useState(() => snapshot(initial));
   const [rows, setRows] = useState<Row[]>(() => initial.links.map((l, i) => ({ key: `i${i}`, ...l })));
+  const [discordId, setDiscordId] = useState(initial.discordId);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [submitted, setSubmitted] = useState(false);
   const [saving, startSaving] = useTransition();
 
   const links = toPlain(rows);
-  const dirty = JSON.stringify(links) !== baseline;
+  // The save action stores the whole parsed object, so every field is always sent.
+  const values = { links, discordId };
+  const dirty = snapshot(values) !== baseline;
   useUnsavedChanges(dirty);
 
-  const validation = socialSchema.safeParse({ links });
+  const validation = socialSchema.safeParse(values);
   const errors = collectIssues(validation.success ? null : validation.error);
+  const discordIdError = submitted || touched.discordId ? (errors.discordId ?? null) : null;
   const full = rows.length >= MAX_LINKS;
 
   function newKey() {
@@ -79,14 +86,15 @@ export function SocialForm({ initial }: { initial: SocialSettings }) {
     event.preventDefault();
     setSubmitted(true);
     if (!validation.success) {
-      toast.show("Fix the highlighted links before saving.", "error");
+      toast.show("Fix the highlighted fields before saving.", "error");
       return;
     }
     startSaving(async () => {
-      const res = await saveSocialSettingsAction({ links });
+      const res = await saveSocialSettingsAction(values);
       if (!res.ok) return toast.show(res.error, "error");
-      setBaseline(JSON.stringify(res.data.links));
+      setBaseline(snapshot(res.data));
       setRows(res.data.links.map((l) => ({ key: newKey(), ...l })));
+      setDiscordId(res.data.discordId);
       setSubmitted(false);
       setTouched({});
       toast.show("Social links saved", "success");
@@ -94,8 +102,9 @@ export function SocialForm({ initial }: { initial: SocialSettings }) {
   }
 
   function discard() {
-    const restored = JSON.parse(baseline) as SocialSettings["links"];
-    setRows(restored.map((l) => ({ key: newKey(), ...l })));
+    const restored = JSON.parse(baseline) as Pick<SocialSettings, "links" | "discordId">;
+    setRows(restored.links.map((l) => ({ key: newKey(), ...l })));
+    setDiscordId(restored.discordId);
     setSubmitted(false);
     setTouched({});
   }
@@ -182,7 +191,7 @@ export function SocialForm({ initial }: { initial: SocialSettings }) {
       ) : (
         <EmptyState
           title="No social links yet"
-          description="Add the places readers can follow you: X, TradingView, YouTube, a newsletter, or an email address."
+          description="Add the places readers can reach you: X, Telegram, Discord, an email address, and anything else. The footer shows those four first."
         />
       )}
 
@@ -195,6 +204,29 @@ export function SocialForm({ initial }: { initial: SocialSettings }) {
         </span>
       </div>
       {full ? <Notice>You have reached the limit of {MAX_LINKS} links.</Notice> : null}
+
+      <Panel title="Discord presence" description="Your live Discord status on the public site, with a link to your profile.">
+        <Field
+          label="Discord user ID (for live presence)"
+          htmlFor={`${uid}-discordId`}
+          error={discordIdError}
+          hint="Shows your live Discord status on the site via Lanyard. Join discord.gg/lanyard with this account for it to work. Leave empty to hide it."
+          className="max-w-md"
+        >
+          <Input
+            id={`${uid}-discordId`}
+            value={discordId}
+            onChange={(e) => setDiscordId(e.target.value.replace(/\s+/g, ""))}
+            onBlur={() => setTouched((t) => ({ ...t, discordId: true }))}
+            placeholder="514455600508436491"
+            aria-invalid={!!discordIdError || undefined}
+            inputMode="numeric"
+            spellCheck={false}
+            autoComplete="off"
+            className="font-mono text-[0.8125rem] tabular"
+          />
+        </Field>
+      </Panel>
 
       <SaveBar dirty={dirty} saving={saving} onDiscard={discard} saveLabel="Save social links" />
     </form>

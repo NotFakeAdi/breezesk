@@ -53,7 +53,7 @@ function summarize(
       };
     }
     case "categories":
-      return { text: "Links to every category, in your category order" };
+      return { text: "Not shown: the header already lists every section. Safe to delete.", warning: true };
     case "featured": {
       const c = parseSectionConfig("featured", section.config);
       if (!c.articleId) return { text: "Latest featured article (automatic)" };
@@ -385,7 +385,7 @@ export function HomepageEditor({
         description="New sections are added at the bottom of the homepage. Move them into place afterwards."
       >
         <ul className="grid gap-px border border-rule-soft bg-rule-soft sm:grid-cols-2">
-          {SECTION_TYPES.map((type) => (
+          {SECTION_TYPES.filter((type) => type !== "categories").map((type) => (
             <li key={type} className="bg-paper">
               <button
                 type="button"

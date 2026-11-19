@@ -18,7 +18,7 @@ export function Faq({ title, items, id = "questions" }: { title: string; items: 
       </div>
       <div className="border-t border-ink md:col-span-8 md:border-t-0">
         {items.map((item, i) => (
-          <details key={i} name={id} className="group border-b border-rule-soft">
+          <details key={i} name={id} className="scroll-reveal group border-b border-rule-soft">
             <summary className="flex cursor-pointer list-none items-start justify-between gap-6 py-5 marker:hidden md:py-6 [&::-webkit-details-marker]:hidden">
               <span className="flex gap-4">
                 <span aria-hidden className="meta tabular mt-[0.45em] shrink-0">

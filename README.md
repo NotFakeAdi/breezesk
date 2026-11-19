@@ -67,13 +67,13 @@ Every variable is documented in [`.env.example`](.env.example). The important on
 | Variable | Purpose |
 |---|---|
 | `DATABASE_URL` | Postgres connection string. In production, use a pooled URL with SSL. |
-| `AUTH_SECRET` | 32+ random characters. Keys IP hashes and signs local upload URLs. |
+| `AUTH_SECRET` | 32+ random characters. Keys network-address hashes, trusted-device cookies and local upload URLs. Optional in production: if unset, the server generates one on first boot and stores it in the database. |
 | `NEXT_PUBLIC_SITE_URL` | Canonical public URL, used for SEO, RSS and the sitemap. |
 | `NEXT_PUBLIC_SITE_TIMEZONE` | Time zone used to display dates. |
 | `STORAGE_DRIVER` | `local` (development), `blob` (Vercel Blob, recommended) or `s3` (R2). |
 | `BLOB_READ_WRITE_TOKEN` | Added automatically when a Blob store is connected. |
 | `S3_*` | Only for R2: endpoint, bucket, keys and public URL. |
-| `CRON_SECRET` | Protects the scheduled-publishing endpoint. |
+| `CRON_SECRET` | Optional. Enables and protects the cron endpoint; scheduled posts go live without it. |
 
 ---
 

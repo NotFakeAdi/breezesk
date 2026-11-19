@@ -39,10 +39,10 @@ Go to **vercel.com/new**, sign in with GitHub and **Import** `NotFakeAdi/breezes
 | `STORAGE_DRIVER` | `blob` |
 | `NEXT_PUBLIC_SITE_URL` | `https://YOUR-SITE.vercel.app` (or your domain), no trailing slash |
 | `NEXT_PUBLIC_SITE_TIMEZONE` | e.g. `Asia/Kolkata` |
-| `AUTH_SECRET` | 32+ random characters (see below) |
-| `CRON_SECRET` | 32+ random characters (see below) |
+| `AUTH_SECRET` | *Optional.* If unset, the server generates one on first boot and stores it in the database (`app_secrets`). |
+| `CRON_SECRET` | *Optional.* 32+ characters; enables the daily `/api/cron/publish` job. Scheduled posts go live on time without it. |
 
-The two secrets are generated locally into the git-ignored `.env.vercel.local`. Push them with the CLI signed in and the project linked:
+To set either secret from a local, git-ignored `.env.vercel.local` file, sign in to the CLI, link the project, then run:
 
 ```powershell
 node scripts/vercel-env-push.mjs

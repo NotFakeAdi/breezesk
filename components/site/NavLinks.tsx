@@ -4,12 +4,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { NavLink } from "@/lib/public/site";
 
-export function NavLinks({ links }: { links: NavLink[] }) {
-  const pathname = usePathname();
+/** Navigation list. `activePath` null renders without highlighting (static shell). */
+export function NavLinksView({ links, activePath }: { links: NavLink[]; activePath: string | null }) {
   return (
     <ul className="flex min-w-0 items-center gap-x-6 overflow-x-auto xl:gap-x-8 [scrollbar-width:none]">
       {links.map((link) => {
-        const active = link.href !== "/" && (pathname === link.href || pathname.startsWith(`${link.href}/`));
+        const active = !!activePath && link.href !== "/" && (activePath === link.href || activePath.startsWith(`${link.href}/`));
         const external = /^https?:/.test(link.href);
         return (
           <li key={link.href + link.label} className="shrink-0">
@@ -28,4 +28,10 @@ export function NavLinks({ links }: { links: NavLink[] }) {
       })}
     </ul>
   );
+}
+
+/** Highlights the current section. Must be rendered inside <Suspense> (reads the URL). */
+export function NavLinks({ links }: { links: NavLink[] }) {
+  const pathname = usePathname();
+  return <NavLinksView links={links} activePath={pathname} />;
 }

@@ -1,8 +1,9 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { getPrimaryNav } from "@/lib/public/site";
 import { getSiteSettings } from "@/lib/settings";
 import { MobileMenu } from "./MobileMenu";
-import { NavLinks } from "./NavLinks";
+import { NavLinks, NavLinksView } from "./NavLinks";
 
 export async function SiteHeader() {
   const [{ general, social }, nav] = await Promise.all([getSiteSettings(), getPrimaryNav()]);
@@ -25,7 +26,9 @@ export async function SiteHeader() {
         </Link>
 
         <nav aria-label="Sections" className="hidden min-w-0 flex-1 justify-center lg:flex">
-          <NavLinks links={nav} />
+          <Suspense fallback={<NavLinksView links={nav} activePath={null} />}>
+            <NavLinks links={nav} />
+          </Suspense>
         </nav>
 
         <div className="ml-auto flex items-center gap-1 lg:ml-0">
@@ -43,7 +46,9 @@ export async function SiteHeader() {
           <Link href="/about" className="label hidden h-9 items-center px-2 hover:text-accent lg:inline-flex">
             About
           </Link>
-          <MobileMenu nav={nav} siteName={general.siteName} social={social.links} />
+          <Suspense fallback={<span className="label inline-flex h-9 items-center px-2 lg:hidden">Menu</span>}>
+            <MobileMenu nav={nav} siteName={general.siteName} social={social.links} />
+          </Suspense>
         </div>
       </div>
     </header>

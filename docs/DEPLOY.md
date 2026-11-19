@@ -60,11 +60,12 @@ Push to `main`, or use **Deployments → Redeploy**. The build applies migration
 
 ```powershell
 .\.tools\node_modules\.bin\vercel.cmd env pull .env.production.local --environment production
-$env:ENV_FILE=".env.production.local"; npm run db:seed; npm run admin:create; Remove-Item Env:ENV_FILE
+npm.cmd run db:seed -- --env-file=.env.production.local
+npm.cmd run admin:create -- --env-file=.env.production.local
 Remove-Item .env.production.local
 ```
 
-When `ENV_FILE` is set, the scripts load only that file and print the database host they're using.
+With `--env-file` (or `ENV_FILE`), the scripts load only that file and print the database host they're using. `npm.cmd` avoids PowerShell's script-execution policy, which blocks `npm.ps1` on some machines.
 - `db:seed` creates the default categories, navigation and homepage layout. It never adds sample content.
 - `admin:create` asks for your password with typing hidden.
 

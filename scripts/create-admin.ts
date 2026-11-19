@@ -11,34 +11,41 @@
  * Point DATABASE_URL at production to bootstrap a deployed site.
  */
 import { requireEnv } from "./_env";
-import readline from "node:readline";
-import { Writable } from "node:stream";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { count, eq } from "drizzle-orm";
 import { Pool } from "pg";
 import * as schema from "../db/schema";
 import { hashPassword, validatePasswordStrength } from "../lib/auth/password";
+import { prompt } from "./_prompt";
 
 const args = new Set(process.argv.slice(2));
 const reset = args.has("--reset");
+const MAX_TRIES = 3;
 
-function ask(question: string, hidden = false): Promise<string> {
-  let muted = false;
-  const output = new Writable({
-    write(chunk, _enc, cb) {
-      if (!muted) process.stdout.write(chunk);
-      cb();
-    },
-  });
-  const rl = readline.createInterface({ input: process.stdin, output, terminal: true });
-  return new Promise((resolve) => {
-    rl.question(question, (answer) => {
-      rl.close();
-      if (hidden) process.stdout.write("\n");
-      resolve(answer.trim());
-    });
-    muted = hidden;
-  });
+async function askEmail(): Promise<string> {
+  for (let i = 0; i < MAX_TRIES; i++) {
+    const email = (await prompt("Admin email: ")).toLowerCase();
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return email;
+    console.log("  That does not look like an email address. Try again.");
+  }
+  throw new Error("No valid email address entered.");
+}
+
+/** Asks for a new password twice (shown as *), re-asking on mismatch or weakness. */
+async function askNewPassword(email: string): Promise<string> {
+  console.log("  Use 12+ characters mixing letters, numbers and symbols — or 16+ characters of any kind.");
+  for (let i = 0; i < MAX_TRIES; i++) {
+    const password = await prompt("Password: ", { hidden: true });
+    const weakness = validatePasswordStrength(password, email);
+    if (weakness) {
+      console.log(`  ${weakness} Try again.`);
+      continue;
+    }
+    const confirm = await prompt("Confirm password: ", { hidden: true });
+    if (password === confirm) return password;
+    console.log("  The two passwords did not match. Try again.");
+  }
+  throw new Error("Password not set — too many attempts. Run the command again.");
 }
 
 async function main() {
@@ -56,20 +63,15 @@ async function main() {
       return;
     }
 
-    const email = (process.env.ADMIN_EMAIL || (await ask("Admin email: "))).toLowerCase();
+    const email = process.env.ADMIN_EMAIL ? process.env.ADMIN_EMAIL.trim().toLowerCase() : await askEmail();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("That does not look like an email address.");
 
     const existing = await db.query.users.findFirst({ where: eq(schema.users.email, email) });
     if (reset && !existing) throw new Error(`No admin with email ${email}.`);
 
-    const name = existing?.name ?? (process.env.ADMIN_NAME || (await ask("Display name: ")) || "BreezeSK");
+    const name = existing?.name ?? (process.env.ADMIN_NAME || (await prompt("Display name: ")) || "BreezeSK");
 
-    let password = process.env.ADMIN_PASSWORD ?? "";
-    if (!password) {
-      password = await ask("Password (hidden): ", true);
-      const confirm = await ask("Confirm password: ", true);
-      if (password !== confirm) throw new Error("Passwords do not match.");
-    }
+    const password = process.env.ADMIN_PASSWORD ?? (await askNewPassword(email));
     const weakness = validatePasswordStrength(password, email);
     if (weakness) throw new Error(weakness);
 

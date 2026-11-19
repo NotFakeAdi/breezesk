@@ -9,7 +9,7 @@ export default function GlobalError({ retry }: { error: unknown; retry: () => vo
           <p style={{ fontFamily: "monospace", fontSize: 12, letterSpacing: "0.06em", textTransform: "uppercase", color: "#6c6a63" }}>
             Unexpected error
           </p>
-          <h1 style={{ fontSize: 48, lineHeight: 1, fontWeight: 400, margin: "16px 0 24px" }}>BreezeSK is temporarily unavailable.</h1>
+          <h1 style={{ fontSize: 48, lineHeight: 1, fontWeight: 400, margin: "16px 0 24px" }}>Something broke on my end.</h1>
           <button
             type="button"
             onClick={() => retry()}

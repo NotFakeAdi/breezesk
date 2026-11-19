@@ -35,7 +35,7 @@ export async function SiteHeader() {
           <Link
             href="/search"
             className="label inline-flex h-9 items-center gap-2 px-2 text-ink hover:text-accent"
-            aria-label="Search the magazine"
+            aria-label="Search"
           >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
               <circle cx="10.5" cy="10.5" r="6.5" />

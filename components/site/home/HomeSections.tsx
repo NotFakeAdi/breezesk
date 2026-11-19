@@ -74,7 +74,7 @@ async function renderSection(section: HomepageSection, shown: Set<string>, isFir
                   className={`group flex items-baseline gap-1.5 py-3 px-4 sm:px-5 ${i ? "" : "pl-0! sm:pl-0"}`}
                 >
                   <span className="label text-ink transition-colors group-hover:text-accent">{c.name}</span>
-                  <sup className="meta tabular">{c.count}</sup>
+                  {c.count ? <sup className="meta tabular">{c.count}</sup> : null}
                 </Link>
               </li>
             ))}
@@ -323,7 +323,7 @@ async function renderSection(section: HomepageSection, shown: Set<string>, isFir
                 <dd>
                   <CountUp
                     value={f.value}
-                    className="block font-sans text-[2.6rem] font-extrabold leading-none tracking-[-0.05em] text-ink sm:text-6xl lg:text-[5.25rem]"
+                    className="accent-fade block font-sans text-[2.6rem] font-extrabold leading-none tracking-[-0.05em] sm:text-6xl lg:text-[5.25rem]"
                   />
                 </dd>
               </div>
@@ -416,7 +416,10 @@ async function renderSection(section: HomepageSection, shown: Set<string>, isFir
       const { social } = await getSiteSettings();
       const links = config.showSocial ? social.links.filter((l) => l.platform !== "email") : [];
       return (
-        <section data-flush-footer className="mt-20 bg-ink text-paper md:mt-28">
+        <section
+          data-flush-footer
+          className="relative isolate mt-20 overflow-hidden bg-[linear-gradient(135deg,color-mix(in_oklab,var(--accent)_30%,#05081c)_0%,color-mix(in_oklab,var(--accent)_75%,#05081c)_55%,var(--accent)_100%)] text-paper md:mt-28"
+        >
           <div className="container-page grid gap-12 py-16 md:py-24 lg:grid-cols-12 lg:gap-10">
             <div className="lg:col-span-7">
               <TwoTone
@@ -425,12 +428,12 @@ async function renderSection(section: HomepageSection, shown: Set<string>, isFir
                 quietClassName="text-paper/45"
               />
               <p className="mt-6 max-w-xl font-serif text-xl leading-snug text-paper/80 md:text-[1.4rem]">
-                {config.text || "New pieces arrive in your feed reader as soon as they are published. No account, no inbox, no tracking."}
+                {config.text || "New pieces land in your feed reader the moment I publish them. No account, no inbox, no tracking."}
               </p>
-              <ul className="meta mt-8 flex flex-wrap gap-x-6 gap-y-2 text-paper/65">
+              <ul className="meta mt-8 flex flex-wrap gap-x-6 gap-y-2 text-paper/70">
                 {["No account", "No algorithm", "Every new piece"].map((point) => (
                   <li key={point} className="flex items-center gap-2">
-                    <span aria-hidden className="text-accent">
+                    <span aria-hidden className="text-paper">
                       ✓
                     </span>
                     {point}
@@ -474,9 +477,12 @@ async function Hero({ config }: { config: SectionConfig<"masthead"> }) {
   const intro = config.intro || general.description;
 
   return (
-    <section aria-labelledby="masthead-title" className="relative isolate overflow-hidden">
+    <section
+      aria-labelledby="masthead-title"
+      className="relative isolate flex min-h-[calc(100svh-3.5rem)] flex-col overflow-hidden md:min-h-[calc(100svh-4rem)]"
+    >
       <DigitField />
-      <div className="container-page relative flex flex-col items-center pb-12 pt-16 text-center sm:pt-24 md:pb-16 md:pt-32">
+      <div className="container-page relative flex flex-1 flex-col items-center justify-center py-14 text-center">
         {config.showIssueLine ? (
           <p className="pill animate-fade-up">
             {stats.latest ? <span aria-hidden className="live-dot" /> : null}
@@ -487,13 +493,16 @@ async function Hero({ config }: { config: SectionConfig<"masthead"> }) {
             </span>
           </p>
         ) : null}
-        <h1 id="masthead-title" className="display mt-8 max-w-5xl text-ink text-[3rem] sm:text-[4.6rem] lg:text-[6.4rem]">
+        <h1
+          id="masthead-title"
+          className="display mt-7 max-w-5xl text-ink text-[clamp(2.6rem,min(7.4vw,10.5svh),6.25rem)]"
+        >
           <Accent text={config.headline || general.tagline} />
         </h1>
         {intro ? (
-          <p className="mt-7 max-w-2xl font-serif text-[1.25rem] leading-snug text-ink-2 md:text-[1.45rem]">{intro}</p>
+          <p className="mt-6 max-w-2xl text-balance font-serif text-[1.2rem] leading-snug text-ink-2 md:text-[1.4rem]">{intro}</p>
         ) : null}
-        <span aria-hidden className="scroll-cue mt-12" />
+        <span aria-hidden className="scroll-cue mt-10" />
       </div>
     </section>
   );
@@ -513,7 +522,7 @@ async function WordmarkMasthead({ intro, showIssueLine }: { intro: string; showI
           <span className="tabular">
             Vol. {roman(volume)} — No. {stats.total}
           </span>
-          <span className="hidden sm:inline">An independent magazine</span>
+          <span className="hidden sm:inline">My working notebook</span>
           <span className="tabular inline-flex items-center gap-2.5">
             {stats.latest ? <span aria-hidden className="live-dot" /> : null}
             {stats.latest ? `Updated ${formatDate(stats.latest, "short")}` : "First issue forthcoming"}
@@ -536,7 +545,7 @@ async function WordmarkMasthead({ intro, showIssueLine }: { intro: string; showI
           {plural(stats.total, "article")} · {plural(categories.length, "section")}
           <br />
           <Link href="/about" className="link-underline text-ink">
-            About the magazine →
+            About me →
           </Link>
         </p>
       </div>
@@ -548,7 +557,7 @@ function EmptyMagazine() {
   return (
     <section className="container-page py-32 text-center">
       <p className="label text-muted">Coming soon</p>
-      <p className="headline mt-4 text-5xl">The first issue is being written.</p>
+      <p className="headline mt-4 text-5xl">I’m writing the first issue.</p>
     </section>
   );
 }

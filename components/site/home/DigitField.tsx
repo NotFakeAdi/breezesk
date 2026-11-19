@@ -7,7 +7,7 @@
  */
 
 const COLS = 210;
-const ROWS = 52;
+const ROWS = 44;
 
 function isqrt(n: bigint): bigint {
   if (n < 2n) return n;
@@ -64,7 +64,7 @@ function buildField(): string {
         n++;
       }
     }
-    lines.push(line.trimEnd());
+    lines.push(line);
   }
   return lines.join("\n");
 }

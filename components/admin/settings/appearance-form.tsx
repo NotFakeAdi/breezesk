@@ -9,6 +9,7 @@ import { SaveBar } from "./save-bar";
 import { useUnsavedChanges } from "./use-unsaved-changes";
 
 const PRESETS = [
+  { name: "Royal blue", value: "#1F45F0" },
   { name: "Signal red", value: "#C8381E" },
   { name: "Ink blue", value: "#1F3A93" },
   { name: "Forest", value: "#1E5E3A" },

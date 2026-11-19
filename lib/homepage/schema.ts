@@ -8,13 +8,17 @@ import { z } from "zod";
 
 const uuid = z.uuid();
 
+/** Default hero copy: short, and in the author's own voice. */
+export const HERO_HEADLINE = "I write about markets, ideas and *the examined life.*";
+export const HERO_INTRO = "Market notes, philosophy and a working journal. Written slowly, in my own words.";
+
 export const SECTION_SCHEMAS = {
   masthead: z.object({
     /** "hero": centred headline over the golden-ratio field. "wordmark": the oversized name. */
     style: z.enum(["hero", "wordmark"]).default("hero"),
     /** Hero headline. Wrap words in *asterisks* to set them in the accent colour. Empty = the tagline. */
-    headline: z.string().trim().max(160).default(""),
-    intro: z.string().trim().max(400).default(""),
+    headline: z.string().trim().max(160).default(HERO_HEADLINE),
+    intro: z.string().trim().max(400).default(HERO_INTRO),
     showIssueLine: z.boolean().default(true),
   }),
   categories: z.object({}),
@@ -43,7 +47,7 @@ export const SECTION_SCHEMAS = {
   }),
   about: z.object({
     text: z.string().trim().max(800).default(""),
-    linkLabel: z.string().trim().max(40).default("More about BreezeSK"),
+    linkLabel: z.string().trim().max(40).default("More about me"),
   }),
   ticker: z.object({
     source: z.enum(["both", "categories", "tags"]).default("both"),
@@ -148,7 +152,7 @@ export const SECTION_META: Record<SectionType, { label: string; description: str
   follow: {
     label: "Follow band",
     description: "A full-width black band inviting readers to follow, with a one-click copy of the RSS address.",
-    defaultTitle: "Read it as it’s written. No algorithm in between.",
+    defaultTitle: "Read it as I write it. No algorithm in between.",
   },
 };
 
@@ -187,7 +191,7 @@ export const DEFAULT_SECTIONS: { type: SectionType; title: string; config: Recor
   {
     type: "masthead",
     title: "",
-    config: { style: "hero", headline: "Markets, ideas and *the examined life.*", showIssueLine: true },
+    config: { style: "hero", headline: HERO_HEADLINE, intro: HERO_INTRO, showIssueLine: true },
   },
   { type: "ticker", title: "", config: { source: "both", count: 20 } },
   { type: "featured", title: "Featured", config: {} },
@@ -197,7 +201,7 @@ export const DEFAULT_SECTIONS: { type: SectionType; title: string; config: Recor
     title: "",
     config: {
       kicker: "The idea",
-      text: "No hot takes. No noise. Just ideas tested against the evidence, and written down slowly enough to be worth your time.",
+      text: "No hot takes. No noise. Just ideas I’ve tested against the evidence, written slowly enough to be worth your time.",
     },
   },
   { type: "popular", title: SECTION_META.popular.defaultTitle, config: { count: 5, days: 30 } },

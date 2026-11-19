@@ -2,11 +2,11 @@ import type { ReactNode } from "react";
 
 const MARKED = /(\*[^*\n]+\*)/g;
 
-/** Renders text, setting any *asterisked* phrase in the accent colour. */
+/** Renders text, setting any *asterisked* phrase in shades of the accent colour. */
 export function Accent({ text }: { text: string }): ReactNode {
   return text.split(MARKED).map((part, i) =>
     part.length > 2 && part.startsWith("*") && part.endsWith("*") ? (
-      <span key={i} className="text-accent">
+      <span key={i} className="accent-fade">
         {part.slice(1, -1)}
       </span>
     ) : (

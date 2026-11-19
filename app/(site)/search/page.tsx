@@ -8,7 +8,7 @@ import { getCategories, getPopularTags, searchArticles } from "@/lib/public/quer
 
 export const metadata: Metadata = {
   title: "Search",
-  description: "Search every article in the magazine.",
+  description: "Search everything I’ve written.",
   robots: { index: false, follow: true },
 };
 
@@ -18,7 +18,7 @@ async function SearchForm({ searchParams }: { searchParams: PageProps<"/search">
   return (
     <form action="/search" method="get" role="search" className="mt-8 flex items-end gap-4 border-b border-ink pb-2">
       <label htmlFor="q" className="sr-only">
-        Search the magazine
+        Search my writing
       </label>
       <input
         id="q"
@@ -92,7 +92,7 @@ async function Results({ searchParams }: { searchParams: PageProps<"/search">["s
         </div>
       ) : (
         <div className="mt-10 border-y border-rule-soft py-16 text-center">
-          <p className="headline text-3xl">Nothing found.</p>
+          <p className="headline text-3xl">Nothing I’ve written matches that.</p>
           <p className="mt-3 text-muted">
             Try fewer or different words, or browse the{" "}
             <Link href="/archive" className="text-ink underline underline-offset-4">

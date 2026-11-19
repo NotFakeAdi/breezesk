@@ -37,12 +37,12 @@ export const DEFAULT_FAQ: FaqItem[] = [
   {
     question: "Is any of this financial advice?",
     answer:
-      "No. Everything here is analysis and opinion, written to think out loud. Markets carry risk: do your own research and make your own decisions.",
+      "No. Everything here is my own analysis and opinion, written to think out loud. Markets carry risk: do your own research and make your own decisions.",
   },
   {
     question: "How do I follow new pieces?",
     answer:
-      "Add the RSS feed to any feed reader and new articles arrive as they are published. There is no account and nothing to sign up for.",
+      "Add my RSS feed to any feed reader and new pieces arrive as I publish them. No account, nothing to sign up for.",
   },
   {
     question: "Can I share or quote an article?",
@@ -52,13 +52,13 @@ export const DEFAULT_FAQ: FaqItem[] = [
 
 export const generalSchema = z.object({
   siteName: z.string().trim().min(1).max(60).default("BreezeSK"),
-  tagline: z.string().trim().max(160).default("A personal magazine of markets, ideas and the examined life."),
+  tagline: z.string().trim().max(160).default("My notes on markets, ideas and the examined life."),
   description: z
     .string()
     .trim()
     .max(300)
     .default(
-      "BreezeSK is an independent digital magazine: technical analysis and market notes, philosophy, research, discoveries and a working journal.",
+      "I write about markets and technical analysis, philosophy, research, and what I find along the way. My working notebook, kept in public.",
     ),
   authorName: z.string().trim().max(80).default("BreezeSK"),
   twitterHandle: z
@@ -68,17 +68,17 @@ export const generalSchema = z.object({
     .regex(/^@?[A-Za-z0-9_]*$/, "Letters, numbers and underscores only")
     .default(""),
   defaultOgImageId: uuid.nullable().default(null),
-  footerNote: z.string().trim().max(300).default("Written and edited independently."),
+  footerNote: z.string().trim().max(300).default("Written and edited by me, independently."),
   disclaimer: z
     .string()
     .trim()
     .max(600)
-    .default("Nothing published here is financial advice. Markets carry risk; do your own research."),
+    .default("Nothing I publish here is financial advice. Markets carry risk; do your own research."),
   announcement: announcementSchema.default({ enabled: false, text: "", linkLabel: "", href: "" }),
 });
 
 export const appearanceSchema = z.object({
-  accent: hex.default("#C8381E"),
+  accent: hex.default("#1F45F0"),
   paper: z.enum(["paper", "white"]).default("paper"),
   showReadingProgress: z.boolean().default(true),
 });
@@ -133,12 +133,12 @@ export const socialSchema = z.object({
 });
 
 export const aboutSchema = z.object({
-  title: z.string().trim().min(1).max(120).default("About BreezeSK"),
+  title: z.string().trim().min(1).max(120).default("About me"),
   intro: z
     .string()
     .trim()
     .max(600)
-    .default("A notebook kept in public — on markets, on ideas, and on paying attention."),
+    .default("I keep this notebook in public: on markets, on ideas, and on paying attention."),
   content: z.custom<JSONContent>((v) => !!v && typeof v === "object").default({
     type: "doc",
     content: [{ type: "paragraph" }],

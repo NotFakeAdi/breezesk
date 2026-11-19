@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: PageProps<"/category/[slug]">
   if (!data) return { title: "Not found", robots: { index: false } };
   return {
     title: data.category.name,
-    description: data.category.description || `Writing on ${data.category.name}.`,
+    description: data.category.description || `My writing on ${data.category.name}.`,
     alternates: { canonical: `/category/${slug}` },
     openGraph: { title: data.category.name, url: `/category/${slug}` },
   };
@@ -40,7 +40,7 @@ async function Articles({ slug, searchParams }: { slug: string; searchParams: Pa
       page={page}
       pages={data.pages}
       makeHref={(p) => (p === 1 ? `/category/${slug}` : `/category/${slug}?page=${p}`)}
-      empty="Nothing has been published in this section yet."
+      empty="I haven’t published anything in this section yet."
     />
   );
 }

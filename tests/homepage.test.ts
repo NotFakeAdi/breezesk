@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SECTIONS, parseSectionConfig, SECTION_META, SECTION_SCHEMAS, SECTION_TYPES, splitHeading } from "@/lib/homepage/schema";
+import {
+  DEFAULT_SECTIONS,
+  HERO_HEADLINE,
+  HERO_INTRO,
+  parseSectionConfig,
+  SECTION_META,
+  SECTION_SCHEMAS,
+  SECTION_TYPES,
+  splitHeading,
+} from "@/lib/homepage/schema";
 import { aboutSchema, DEFAULT_FAQ, generalSchema, parseSetting } from "@/lib/settings/schema";
 
 describe("splitHeading", () => {
@@ -47,17 +56,22 @@ describe("homepage sections", () => {
 
 describe("hero defaults", () => {
   it("opens with the hero and keeps old layouts working", () => {
-    // A masthead saved before the hero existed still parses (and becomes the hero).
+    // A masthead saved before the hero existed still parses (and becomes the hero, in the first person).
     expect(parseSectionConfig("masthead", { intro: "Hello", showIssueLine: false })).toEqual({
       style: "hero",
-      headline: "",
+      headline: HERO_HEADLINE,
       intro: "Hello",
       showIssueLine: false,
     });
+    expect(HERO_HEADLINE).toMatch(/^I /);
+    expect(HERO_INTRO).toMatch(/\bmy\b/i);
+    // An explicitly cleared headline stays empty (the hero then uses the tagline).
+    expect(parseSectionConfig("masthead", { headline: "" }).headline).toBe("");
   });
 
-  it("keeps the paper theme by default", () => {
+  it("keeps the paper theme, with a blue accent, by default", () => {
     expect(parseSetting("appearance", {}).paper).toBe("paper");
+    expect(parseSetting("appearance", {}).accent).toBe("#1F45F0");
     expect(parseSetting("appearance", { paper: "white" }).paper).toBe("white");
     // The retired Night theme falls back to the default.
     expect(parseSetting("appearance", { paper: "night" }).paper).toBe("paper");

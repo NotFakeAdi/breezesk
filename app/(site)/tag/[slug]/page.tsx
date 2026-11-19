@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: PageProps<"/tag/[slug]">): Pr
   if (!data || data.total === 0) return { title: "Not found", robots: { index: false } };
   return {
     title: `#${data.tag.name}`,
-    description: data.tag.description || `Articles tagged ${data.tag.name}.`,
+    description: data.tag.description || `Pieces I’ve tagged ${data.tag.name}.`,
     alternates: { canonical: `/tag/${slug}` },
   };
 }
@@ -39,7 +39,7 @@ async function Articles({ slug, searchParams }: { slug: string; searchParams: Pa
       page={page}
       pages={data.pages}
       makeHref={(p) => (p === 1 ? `/tag/${slug}` : `/tag/${slug}?page=${p}`)}
-      empty="No published articles carry this tag yet."
+      empty="Nothing I’ve published carries this tag yet."
     />
   );
 }

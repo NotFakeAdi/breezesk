@@ -8,7 +8,7 @@ import { getArchivePage, getCategories, getPublicStats, type ArticleCard } from 
 
 export const metadata: Metadata = {
   title: "Archive",
-  description: "Everything published, newest first.",
+  description: "Everything I’ve published, newest first.",
   alternates: { canonical: "/archive" },
 };
 
@@ -81,7 +81,7 @@ async function ArchiveList({ searchParams }: { searchParams: PageProps<"/archive
         </div>
       ) : (
         <p className="py-20 text-center font-serif text-2xl text-muted">
-          {section ? "Nothing in this section yet." : "The archive is empty — the first article is on its way."}
+          {section ? "Nothing in this section yet." : "Nothing here yet. My first piece is on its way."}
         </p>
       )}
       <Pagination page={page} pages={data.pages} makeHref={makeHref} />
@@ -96,7 +96,7 @@ export default async function ArchivePage({ searchParams }: PageProps<"/archive"
       <ListingHeader
         eyebrow="Archive"
         title="Everything, in order."
-        description="Every piece published in the magazine, newest first. Filter by section, or search for something specific."
+        description="Everything I’ve published, newest first. Filter by section, or search for something specific."
         aside={
           <>
             {plural(stats.total, "article")}

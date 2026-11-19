@@ -11,9 +11,10 @@ export default async function HomePage() {
     name: general.siteName,
     description: general.description,
     url: absoluteUrl("/"),
+    // A one-person publication: the publisher is the author.
     publisher: {
-      "@type": "Organization",
-      name: general.siteName,
+      "@type": "Person",
+      name: general.authorName || general.siteName,
       sameAs: social.links.filter((l) => l.url.startsWith("https://")).map((l) => l.url),
     },
     potentialAction: {

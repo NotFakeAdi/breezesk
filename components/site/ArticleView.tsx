@@ -172,7 +172,7 @@ export function ArticleView({
               ) : null}
               .{" "}
               <Link href="/about" className="text-ink underline decoration-rule-soft underline-offset-4 hover:decoration-ink">
-                About the author
+                About me
               </Link>
             </p>
           </footer>

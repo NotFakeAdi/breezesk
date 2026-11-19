@@ -11,9 +11,9 @@ export default function NotFound() {
       </header>
       <main className="container-page flex flex-1 flex-col justify-center py-20">
         <p className="meta">Error 404</p>
-        <h1 className="headline mt-4 max-w-4xl text-[3.25rem] leading-[0.95] sm:text-7xl lg:text-[7rem]">This page is not in the magazine.</h1>
+        <h1 className="headline mt-4 max-w-4xl text-[3.25rem] leading-[0.95] sm:text-7xl lg:text-[7rem]">This page isn’t here.</h1>
         <p className="mt-8 max-w-xl font-serif text-xl text-ink-2">
-          It may have moved, been renamed, or never existed. The archive has everything that has been published.
+          It may have moved, or I never wrote it. The archive has everything I’ve published.
         </p>
         <div className="mt-10 flex flex-wrap gap-6 border-t border-ink pt-5">
           <Link href="/" className="label link-underline">

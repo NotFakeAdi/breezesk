@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 import { getSiteSettings } from "@/lib/settings";
 
-export const alt = "BreezeSK — an independent magazine";
+export const alt = "BreezeSK — my working notebook";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -23,7 +23,7 @@ export default async function OpengraphImage() {
         }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 22, letterSpacing: 2, textTransform: "uppercase", borderBottom: "2px solid #111110", paddingBottom: 18 }}>
-          <span>An independent magazine</span>
+          <span>My working notebook</span>
           <span style={{ color: appearance.accent }}>●</span>
         </div>
         <div style={{ display: "flex", fontSize: 196, fontWeight: 800, letterSpacing: -10, lineHeight: 0.9, textTransform: "uppercase" }}>

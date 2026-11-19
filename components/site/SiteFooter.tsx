@@ -43,8 +43,8 @@ export async function SiteFooter() {
             ))}
           </ul>
         </nav>
-        <nav aria-label="Magazine" className="md:col-span-2">
-          <h2 className={heading}>Magazine</h2>
+        <nav aria-label="Browse" className="md:col-span-2">
+          <h2 className={heading}>Browse</h2>
           <ul className="space-y-2 text-[0.9375rem] text-paper/90">
             <li>
               <Link href="/archive" className="link-underline hover:text-paper">

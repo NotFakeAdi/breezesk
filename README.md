@@ -99,6 +99,8 @@ For production, run it once from your machine with `DATABASE_URL` pointing at th
 
 ## Deployment (Vercel + Neon/Postgres + Cloudflare R2)
 
+Step-by-step checklist: [`docs/DEPLOY.md`](docs/DEPLOY.md).
+
 1. **Database.** Create a Postgres database (Neon, Vercel Postgres or Supabase) and copy its *pooled* connection string.
 2. **Storage.** Create a Cloudflare R2 bucket:
    - Enable public access through a custom domain (recommended) or the `r2.dev` URL.
@@ -110,7 +112,7 @@ For production, run it once from your machine with `DATABASE_URL` pointing at th
 3. **Vercel.** Import the GitHub repo and set all variables from `.env.example`, with `STORAGE_DRIVER=s3` and `NEXT_PUBLIC_SITE_URL` set to your domain.
    - `vercel.json` sets the build command to `npm run vercel-build`, which runs migrations and then `next build`.
    - The build prerenders pages from the database, so `DATABASE_URL` must also be available to the build.
-4. **Bootstrap.** Run `npm run db:seed` and `npm run admin:create` once against the production database.
+4. **Bootstrap.** Run `npm run db:seed` and `npm run admin:create` once against the production database (see [`docs/DEPLOY.md`](docs/DEPLOY.md) for the exact commands).
 
 ### Recommended platform settings
 These live in Cloudflare and Vercel rather than in code:

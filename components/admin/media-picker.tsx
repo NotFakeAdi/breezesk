@@ -50,9 +50,15 @@ export function MediaPickerDialog({
     [toast],
   );
 
+  // Clear the selection each time the dialog opens (adjusting state during render, not in an effect).
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setSelected([]);
+  }
+
   useEffect(() => {
     if (!open) return;
-    setSelected([]);
     const t = setTimeout(() => load(query), query ? 250 : 0);
     return () => clearTimeout(t);
   }, [open, query, load]);

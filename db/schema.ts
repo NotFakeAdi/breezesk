@@ -299,6 +299,16 @@ export const articleRevisions = pgTable(
 /*  Website configuration                                              */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Server-generated secrets (e.g. the HMAC key used when AUTH_SECRET is not
+ * set in the environment). Never exposed through settings or the CMS.
+ */
+export const appSecrets = pgTable("app_secrets", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const siteSettings = pgTable("site_settings", {
   key: text("key").primaryKey(),
   value: jsonb("value").notNull(),

@@ -77,3 +77,37 @@ describe.skipIf(!TEST_URL)("login throttling (Postgres)", () => {
     expect(again.every((r) => r.allowed)).toBe(true);
   });
 });
+
+describe.skipIf(!TEST_URL)("auth secret bootstrap (Postgres)", () => {
+  it("creates one stable secret, even under concurrent starts, and prefers the environment", async () => {
+    const { drizzle } = await import("drizzle-orm/node-postgres");
+    const { Pool } = await import("pg");
+    const { sql } = await import("drizzle-orm");
+    const schema = await import("@/db/schema");
+    const { ensureAuthSecret } = await import("@/lib/auth/secret");
+    const pool = new Pool({ connectionString: TEST_URL, max: 4 });
+    const database = drizzle(pool, { schema });
+    const saved = process.env.AUTH_SECRET;
+    try {
+      await database.execute(sql`DELETE FROM app_secrets`);
+      delete process.env.AUTH_SECRET;
+      const sources = await Promise.all([ensureAuthSecret(database), ensureAuthSecret(database), ensureAuthSecret(database)]);
+      expect(sources).toEqual(["database", "database", "database"]);
+      const first = (process.env as Record<string, string | undefined>).AUTH_SECRET;
+      expect(first?.length).toBeGreaterThanOrEqual(32);
+
+      delete process.env.AUTH_SECRET;
+      await ensureAuthSecret(database); // a "restart" reads the same value back
+      expect(process.env.AUTH_SECRET).toBe(first);
+      const rows = await database.execute(sql`SELECT count(*)::int AS n FROM app_secrets`);
+      expect(rows.rows[0]).toEqual({ n: 1 });
+
+      process.env.AUTH_SECRET = "x".repeat(40);
+      expect(await ensureAuthSecret(database)).toBe("env");
+      expect(process.env.AUTH_SECRET).toBe("x".repeat(40));
+    } finally {
+      process.env.AUTH_SECRET = saved;
+      await pool.end();
+    }
+  });
+});

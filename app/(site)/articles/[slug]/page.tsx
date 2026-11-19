@@ -5,6 +5,13 @@ import { getAllPublicArticles, getArticleBySlug, getRelatedArticles } from "@/li
 import { absoluteUrl } from "@/lib/public/site";
 import { getSiteSettings } from "@/lib/settings";
 
+/**
+ * The slug is resolved before rendering (not streamed behind Suspense) so an
+ * unknown slug returns a real 404 status instead of a soft 404. Known slugs
+ * are prerendered by generateStaticParams, so this only affects new URLs.
+ */
+export const instant = false;
+
 export async function generateStaticParams() {
   const articles = await getAllPublicArticles(200);
   // Cache Components requires at least one entry; unknown slugs render on demand.

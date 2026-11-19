@@ -22,7 +22,7 @@ const MEASURES: { title: string; body: string }[] = [
   },
   {
     title: "Sign-in throttling",
-    body: "5 failed attempts for one email, or 20 from one IP address, within 15 minutes blocks further attempts for that window. Wrong current-password entries on the Account page count too. IP addresses are kept only as keyed hashes.",
+    body: "Within 15 minutes, 5 failed attempts for one email from one network, or 20 from one network, block further attempts for that window (IPv6 networks are grouped by /64). Devices you have signed in on before stay exempt from the per-email limit, so someone else's failed attempts cannot lock you out. Wrong current-password entries on the Account page count too. Network addresses are kept only as keyed hashes.",
   },
   {
     title: "No public registration",

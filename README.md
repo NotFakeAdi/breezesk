@@ -112,6 +112,15 @@ For production, run it once from your machine with `DATABASE_URL` pointing at th
    - The build prerenders pages from the database, so `DATABASE_URL` must also be available to the build.
 4. **Bootstrap.** Run `npm run db:seed` and `npm run admin:create` once against the production database.
 
+### Recommended platform settings
+These live in Cloudflare and Vercel rather than in code:
+
+- **R2 lifecycle rule for `incoming/`.** Uploads land in `incoming/<id>` first. They are re-encoded (which strips EXIF/GPS) and moved to `media/` within seconds, and the daily cron removes abandoned ones. Still, add an R2 lifecycle rule that deletes objects under `incoming/` after 1 day. If you can, also block `/incoming/*` on the public media domain (Cloudflare WAF rule), so unprocessed originals are never publicly reachable.
+- **Deleted images can stay cached.** Processed images are served with long-lived, immutable caching. After deleting an image from the library it may stay in browser and CDN caches for a while. To remove it everywhere at once, purge its URL in the Cloudflare dashboard.
+- **Rate-limit the analytics beacon.** `/api/v` only accepts same-origin requests and caps new referrer hosts at 500 a day. A Vercel Firewall rate-limit rule (for example 60 requests per minute per IP on `/api/v`) also stops scripted view inflation.
+- **Client IPs.** Login throttling trusts the `x-real-ip` / `x-forwarded-for` headers, which Vercel sets. If you deploy behind a different proxy, make sure it overwrites those headers.
+- **HSTS preload.** Production sends `Strict-Transport-Security` with `includeSubDomains; preload`. Make sure every subdomain serves HTTPS before submitting the domain to the preload list.
+
 ### Scheduled publishing
 - Readers see a scheduled article as soon as its publish time has passed: visibility is checked in SQL with `published_at <= now()`.
 - Public pages refresh in the background every 5 minutes, so a scheduled post appears within about 5 minutes with no extra setup.
@@ -159,7 +168,10 @@ components/        site, content renderer, admin UI kit, editor
 - **Authorisation on the server.** Every admin page, Server Action and admin route handler checks the session against the database. The `proxy.ts` redirect is only a convenience.
 - **Sessions.** Tokens are 256-bit random values; only their SHA-256 hashes are stored. Cookies are `__Host-` prefixed, httpOnly, Secure and SameSite=Lax, with a 30-day sliding expiry.
 - **Passwords.** Hashed with scrypt (N=2¹⁵, r=8, p=3). Comparisons run in constant time, and a dummy hash is checked for unknown users so login timing gives nothing away.
-- **Login throttling.** Stored in the database: 5 failures per email or 20 per IP per 15 minutes. IPs are stored only as HMAC hashes.
+- **Login throttling.** Stored in the database and race-proof: each attempt is reserved under advisory locks before any password hashing.
+  - Over 15 minutes: 5 failures per email per network, 20 per network, and 50 per email overall.
+  - Networks are IPv4 addresses or IPv6 /64 prefixes, and are stored only as HMAC hashes.
+  - A trusted-device cookie exempts browsers you've signed in on before from the per-email limit, so strangers can't lock the owner out.
 - **Rich text.** Editor JSON is sanitised against an allow-list on save, and rendered by an allow-list React renderer. HTML is never injected, and every URL is checked again before rendering.
 - **Uploads.**
   - Type and size are locked into the presigned URL.

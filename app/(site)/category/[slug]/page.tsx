@@ -6,6 +6,13 @@ import { parsePage } from "@/components/site/Pagination";
 import { plural } from "@/lib/format";
 import { getCategories, getCategoryPage } from "@/lib/public/queries";
 
+/**
+ * The slug is resolved before rendering (not streamed behind Suspense) so an
+ * unknown slug returns a real 404 status instead of a soft 404. Known slugs
+ * are prerendered by generateStaticParams, so this only affects new URLs.
+ */
+export const instant = false;
+
 export async function generateStaticParams() {
   const categories = await getCategories();
   return categories.length ? categories.map((c) => ({ slug: c.slug })) : [{ slug: "__placeholder__" }];

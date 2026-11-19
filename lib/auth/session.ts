@@ -1,6 +1,7 @@
 import "server-only";
 import { and, eq, gt, lt, ne } from "drizzle-orm";
 import { cookies, headers } from "next/headers";
+import { connection } from "next/server";
 import { cache } from "react";
 import { db, schema } from "@/db";
 import { generateToken, hmac, sha256Hex } from "./crypto";
@@ -113,6 +114,8 @@ async function validateToken(token: string): Promise<{ session: Session; user: S
  * request with React `cache`, so layouts, pages and actions can all call it.
  */
 export const getCurrentSession = cache(async () => {
+  // Session checks are inherently per-request (they read the clock and the DB).
+  await connection();
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token || token.length > 100) return null;
   return validateToken(token);

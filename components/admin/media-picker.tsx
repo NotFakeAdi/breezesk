@@ -137,6 +137,7 @@ export function MediaPickerDialog({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             aria-label="Search media"
+            data-autofocus
           />
           <Button variant="secondary" onClick={() => fileRef.current?.click()} disabled={uploading.length > 0}>
             Upload

@@ -245,9 +245,15 @@ export async function updateMediaMeta(id: string, data: { alt?: string; caption?
   return toMediaItem(row);
 }
 
-/** Finds articles whose content, cover or social image references this media item. */
-export async function mediaUsage(id: string) {
-  return db()
+export type MediaUsage = { id: string; title: string; href: string };
+
+/**
+ * Where this media item is used: article covers, social images and inline
+ * images (including unpublished edits), plus site settings (About portrait,
+ * About page content, default social image).
+ */
+export async function mediaUsage(id: string): Promise<MediaUsage[]> {
+  const articles = await db()
     .select({ id: schema.articles.id, title: schema.articles.title })
     .from(schema.articles)
     .where(
@@ -259,6 +265,22 @@ export async function mediaUsage(id: string) {
       ),
     )
     .limit(20);
+  const settings = await db()
+    .select({ key: schema.siteSettings.key })
+    .from(schema.siteSettings)
+    .where(sql`${schema.siteSettings.value}::text LIKE ${"%" + id + "%"}`);
+  const settingLabels: Record<string, { title: string; href: string }> = {
+    about: { title: "About page (portrait or content)", href: "/admin/settings/about" },
+    general: { title: "Default social sharing image", href: "/admin/settings/general" },
+  };
+  return [
+    ...articles.map((a) => ({ id: a.id, title: a.title, href: `/admin/articles/${a.id}/edit` })),
+    ...settings.map((s) => ({
+      id: `settings:${s.key}`,
+      title: settingLabels[s.key]?.title ?? `Site settings (${s.key})`,
+      href: settingLabels[s.key]?.href ?? "/admin/settings",
+    })),
+  ];
 }
 
 export async function deleteMedia(id: string) {

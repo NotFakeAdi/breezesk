@@ -263,7 +263,9 @@ export function Notice({ tone = "info", children }: { tone?: "info" | "error" | 
 
 /**
  * Accessible modal built on the native <dialog> element (focus trapping,
- * Escape to close and inert background come for free).
+ * Escape to close and inert background come for free). React's `autoFocus`
+ * cannot work inside it (the dialog is closed when children mount); put
+ * `data-autofocus` on the field that should receive focus instead.
  */
 export function Dialog({
   open,
@@ -286,7 +288,12 @@ export function Dialog({
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (open && !el.open) el.showModal();
+    if (open && !el.open) {
+      el.showModal();
+      // showModal() focuses the first focusable element (usually "Close").
+      // Fields marked data-autofocus get initial focus instead.
+      el.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+    }
     if (!open && el.open) el.close();
   }, [open]);
   const widths = { sm: "max-w-md", md: "max-w-xl", lg: "max-w-3xl", xl: "max-w-5xl" };

@@ -65,6 +65,7 @@
   --paper-2: #f3f3f1;
 }
 
+@layer base {
 * {
   border-color: var(--rule-soft);
 }
@@ -103,6 +104,7 @@ img,
 video,
 iframe {
   max-width: 100%;
+}
 }
 
 /* ---------- Utilities ---------- */
@@ -164,6 +166,7 @@ iframe {
   font-variant-numeric: tabular-nums;
 }
 
+@layer components {
 /* Three-column editorial grid with hairline column rules (2 columns on tablets, 1 on phones). */
 .editorial-grid {
   display: grid;
@@ -210,6 +213,7 @@ iframe {
 .group:hover .img-zoom img {
   transform: scale(1.025);
 }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -222,6 +226,7 @@ iframe {
   }
 }
 
+@layer components {
 /* ==========================================================================
    Article body ("prose"). Rendered by components/content/RichContent.tsx.
    ========================================================================== */
@@ -566,4 +571,5 @@ iframe {
   .masthead-wordmark {
     font-size: calc((96rem - 2 * var(--gutter)) / (var(--chars, 8) * 0.628));
   }
+}
 }

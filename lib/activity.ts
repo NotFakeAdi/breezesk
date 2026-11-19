@@ -18,6 +18,7 @@ export type ActivityAction =
   | "media.changed"
   | "settings.changed"
   | "auth.login"
+  | "auth.session_revoked"
   | "auth.password_changed";
 
 export async function logActivity(entry: {

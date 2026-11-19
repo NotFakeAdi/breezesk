@@ -35,7 +35,7 @@ jobs:
       AUTH_SECRET: ci-only-secret-not-used-anywhere-else-0123456789
       NEXT_PUBLIC_SITE_URL: http://localhost:3000
       STORAGE_DRIVER: local
-      LOCAL_DATA_DIR: ${{ runner.temp }}/breezesk-data
+      LOCAL_DATA_DIR: /tmp/breezesk-data
       NEXT_TELEMETRY_DISABLED: "1"
 
     steps:

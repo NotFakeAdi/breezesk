@@ -6,7 +6,7 @@ import type { JSONContent } from "../content/types";
 export const ARTICLE_LAYOUTS = ["standard", "feature", "essay"] as const;
 export const LAYOUT_LABELS: Record<(typeof ARTICLE_LAYOUTS)[number], { label: string; description: string }> = {
   standard: { label: "Standard", description: "Headline, standfirst, cover image above a centred reading column." },
-  feature: { label: "Feature", description: "Full-bleed cover image with an oversized headline. For big pieces." },
+  feature: { label: "Feature", description: "Headline first, then a wider cover image. For big pieces." },
   essay: { label: "Essay", description: "Type-led, no large cover. A drop cap and a quiet, literary page." },
 };
 

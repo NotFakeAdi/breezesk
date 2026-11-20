@@ -34,7 +34,7 @@ export function ArticleView({
       : null;
 
   const kicker = (
-    <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 data-[align=left]:justify-start" data-align={layout === "feature" ? "left" : "center"}>
+    <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
       {article.category ? (
         <Link href={`/category/${article.category.slug}`} className="label text-accent hover:text-ink">
           {article.category.name}
@@ -47,7 +47,7 @@ export function ArticleView({
 
   const byline = (
     <div
-      className={`meta flex flex-wrap items-center gap-x-4 gap-y-1 ${layout === "feature" ? "" : "justify-center"}`}
+      className="meta flex flex-wrap items-center justify-center gap-x-4 gap-y-1"
     >
       {article.authorName ? <span className="text-ink">By {article.authorName}</span> : null}
       <time dateTime={article.publishedAt}>{formatDate(article.publishedAt)}</time>
@@ -61,13 +61,14 @@ export function ArticleView({
 
   const cover = article.cover ? (
     <figure>
-      <div className={`relative overflow-hidden bg-paper-2 ${layout === "feature" ? "h-[62vh] min-h-80 md:h-[78vh]" : "aspect-[16/10]"}`}>
+      {/* Feature covers run a little wider and flatter; neither ever pushes the headline off the first screen. */}
+      <div className={`relative overflow-hidden bg-paper-2 ${layout === "feature" ? "aspect-[16/9]" : "aspect-[16/10]"}`}>
         <Image
           src={article.cover.url}
           alt={article.cover.alt}
           fill
           preload
-          sizes={layout === "feature" ? "100vw" : "(min-width: 1280px) 72rem, 100vw"}
+          sizes={layout === "feature" ? "(min-width: 1360px) 80rem, 100vw" : "(min-width: 1280px) 72rem, 100vw"}
           quality={85}
           className="object-cover"
           placeholder={article.cover.blurDataUrl ? "blur" : "empty"}
@@ -75,7 +76,7 @@ export function ArticleView({
         />
       </div>
       {article.cover.caption || article.cover.credit ? (
-        <figcaption className={`mt-3 text-[0.8rem] text-muted ${layout === "feature" ? "container-page" : ""}`}>
+        <figcaption className="mt-3 text-[0.8rem] text-muted">
           {article.cover.caption}
           {article.cover.credit ? <span className="meta ml-2">{article.cover.credit}</span> : null}
         </figcaption>
@@ -87,39 +88,23 @@ export function ArticleView({
     <article className="pb-8">
       {showProgress ? <ReadingProgress /> : null}
 
-      {layout === "feature" ? (
-        <header>
-          {cover}
-          <div className="container-page mt-8 grid gap-6 md:mt-12 lg:grid-cols-12">
-            <div className="lg:col-span-10">
-              {kicker}
-              <h1 className="headline mt-5 text-[2.75rem] leading-[0.98] sm:text-6xl lg:text-[5.75rem]">{article.title}</h1>
-            </div>
-            {article.excerpt ? (
-              <p className="max-w-3xl font-serif text-[1.3rem] leading-snug text-ink-2 md:text-[1.6rem] lg:col-span-8">
-                {article.excerpt}
-              </p>
-            ) : null}
-            <div className="border-t border-ink pt-4 lg:col-span-12">{byline}</div>
-          </div>
-        </header>
-      ) : (
-        <header className="container-page pt-12 text-center md:pt-20">
-          {kicker}
-          <h1
-            className={`headline mx-auto mt-6 max-w-5xl ${
-              layout === "essay" ? "voice-italic text-[2.6rem] sm:text-6xl lg:text-[5rem]" : "text-[2.6rem] sm:text-6xl lg:text-[4.75rem]"
-            }`}
-          >
-            {article.title}
-          </h1>
-          {article.excerpt ? (
-            <p className="mx-auto mt-6 max-w-2xl font-serif text-[1.25rem] leading-snug text-ink-2 md:text-[1.5rem]">{article.excerpt}</p>
-          ) : null}
-          <div className="mx-auto mt-8 max-w-3xl border-y border-rule-soft py-3">{byline}</div>
-          {layout === "standard" && cover ? <div className="mx-auto mt-10 max-w-6xl text-left md:mt-14">{cover}</div> : null}
-        </header>
-      )}
+      <header className="container-page pt-12 text-center md:pt-20">
+        {kicker}
+        <h1
+          className={`headline mx-auto mt-6 max-w-5xl ${
+            layout === "essay" ? "voice-italic text-[2.6rem] sm:text-6xl lg:text-[5rem]" : "text-[2.6rem] sm:text-6xl lg:text-[4.75rem]"
+          }`}
+        >
+          {article.title}
+        </h1>
+        {article.excerpt ? (
+          <p className="mx-auto mt-6 max-w-2xl font-serif text-[1.25rem] leading-snug text-ink-2 md:text-[1.5rem]">{article.excerpt}</p>
+        ) : null}
+        <div className="mx-auto mt-8 max-w-3xl border-y border-rule-soft py-3">{byline}</div>
+        {layout !== "essay" && cover ? (
+          <div className={`mx-auto mt-10 text-left md:mt-14 ${layout === "feature" ? "max-w-7xl" : "max-w-6xl"}`}>{cover}</div>
+        ) : null}
+      </header>
 
       <div className={`container-page mt-12 md:mt-16 ${showToc ? "xl:grid xl:grid-cols-[14rem_minmax(0,1fr)_14rem] xl:gap-10" : ""}`}>
         {showToc ? (

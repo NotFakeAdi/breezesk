@@ -21,7 +21,7 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps<"/category/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const data = await getCategoryPage(slug, 1);
-  if (!data) return { title: "Not found", robots: { index: false } };
+  if (!data) return { title: "Page not found", robots: { index: false } };
   return {
     title: data.category.name,
     description: data.category.description || `My writing on ${data.category.name}.`,

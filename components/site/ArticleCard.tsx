@@ -72,45 +72,56 @@ export function ArticleCard({
   index,
   sizes,
   preload,
+  label,
 }: {
   card: Card;
   variant?: "grid" | "lead" | "row" | "compact";
   index?: number;
   sizes?: string;
   preload?: boolean;
+  /** Lead only: a small tag in the panel's top corner, e.g. "Featured". */
+  label?: string;
 }) {
   const href = `/articles/${card.slug}`;
 
   if (variant === "lead") {
-    // Image left, text right. The text column runs the full height of the
-    // image — kicker at the top, headline and summary in the middle, date and
-    // a read link along the bottom — so there is no empty block beside it.
+    // The top story. Image and text read as one open piece (no box, no
+    // divider); what sets it apart is a solid accent block offset behind the
+    // image, like a printed drop shadow, plus an accent flag on its corner.
+    // The text column runs the full height of the image: kicker at the top,
+    // headline and summary in the middle, date and a read button at the foot.
     return (
-      <article className="group grid gap-6 md:grid-cols-12 md:gap-10">
+      <article className="group grid gap-10 md:grid-cols-12 md:gap-14">
         {/* The column keeps a 3:2 shape at least, and stretches when the text runs taller; the picture fills it exactly. */}
         <Link href={href} className="relative block md:col-span-7 md:aspect-[3/2] md:w-full md:self-stretch" tabIndex={-1} aria-hidden>
-          <Cover card={card} sizes="(min-width: 768px) 58vw, 100vw" aspect="aspect-[4/3] md:aspect-auto" className="md:absolute md:inset-0" preload={preload} />
+          <div className="relative shadow-[10px_10px_0_0_var(--accent)] transition-[translate,box-shadow] duration-300 motion-safe:group-hover:-translate-x-1 motion-safe:group-hover:-translate-y-1 group-hover:shadow-[14px_14px_0_0_var(--accent)] md:h-full md:shadow-[18px_18px_0_0_var(--accent)] md:group-hover:shadow-[24px_24px_0_0_var(--accent)]">
+            <Cover card={card} sizes="(min-width: 768px) 58vw, 100vw" aspect="aspect-[4/3] md:aspect-auto" className="md:absolute md:inset-0" preload={preload} />
+            {label ? <span className="label absolute left-0 top-0 bg-accent px-3.5 py-2 text-paper">{label}</span> : null}
+          </div>
         </Link>
-        <div className="flex flex-col md:col-span-5 md:border-y md:border-ink md:py-5">
+        <div className="flex flex-col md:col-span-5">
           <Kicker card={card} />
-          <div className="md:my-auto md:py-6">
-            <h2 className="headline mt-4 text-balance text-[2.4rem] leading-[1.0] sm:text-5xl md:mt-0 md:text-[2.6rem] lg:text-[3.4rem] xl:text-[3.9rem]">
+          <div className="mt-5 md:my-auto md:py-8">
+            <h2 className="headline text-balance text-[2.2rem] leading-[1.0] sm:text-5xl md:text-[2.4rem] lg:text-[3.1rem] xl:text-[3.6rem]">
               <Link href={href} className="decoration-1 underline-offset-[0.12em] group-hover:underline">
                 {card.title}
               </Link>
             </h2>
             {card.excerpt ? (
-              <p className="mt-5 line-clamp-4 max-w-xl font-serif text-[1.1rem] leading-relaxed text-ink-2 md:text-[1.15rem] xl:text-[1.25rem]">
+              <p className="mt-5 line-clamp-6 max-w-xl font-serif text-[1.08rem] leading-relaxed text-ink-2 md:text-[1.12rem] xl:text-[1.2rem]">
                 {card.excerpt}
               </p>
             ) : null}
           </div>
-          <div className="mt-6 flex items-center justify-between gap-4 border-t border-rule-soft pt-4 md:mt-0">
+          <div className="mt-8 flex flex-wrap items-center justify-between gap-4 md:mt-0">
             <time dateTime={card.publishedAt} className="meta">
               {formatDate(card.publishedAt)}
             </time>
-            <Link href={href} className="label text-ink transition-colors hover:text-accent" tabIndex={-1} aria-hidden>
-              Read the piece →
+            <Link
+              href={href}
+              className="label inline-flex items-center gap-2 bg-ink px-4 py-2.5 text-paper transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              Read the piece <span aria-hidden>→</span>
             </Link>
           </div>
         </div>

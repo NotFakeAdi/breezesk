@@ -21,7 +21,7 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps<"/tag/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const data = await getTagPage(slug, 1);
-  if (!data || data.total === 0) return { title: "Not found", robots: { index: false } };
+  if (!data || data.total === 0) return { title: "Page not found", robots: { index: false } };
   return {
     title: `#${data.tag.name}`,
     description: data.tag.description || `Pieces I’ve tagged ${data.tag.name}.`,

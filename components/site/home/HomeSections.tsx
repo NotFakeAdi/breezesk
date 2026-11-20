@@ -75,9 +75,8 @@ async function renderSection(section: HomepageSection, shown: Set<string>, isFir
       shown.add(card.id);
       return (
         <section aria-label={section.title || "Featured"} className="container-page mt-12 md:mt-16">
-          {section.title ? <p className="label mb-5 text-muted">{section.title}</p> : null}
           <Reveal>
-            <ArticleCard card={card} variant="lead" preload={isFirst || section.position < 3} />
+            <ArticleCard card={card} variant="lead" label={section.title || undefined} preload={isFirst || section.position < 3} />
           </Reveal>
         </section>
       );

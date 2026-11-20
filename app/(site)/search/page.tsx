@@ -10,6 +10,8 @@ export const metadata: Metadata = {
   title: "Search",
   description: "Search everything I’ve written.",
   robots: { index: false, follow: true },
+  // Its own address, not the front page's (the root layout's default canonical is "/").
+  alternates: { canonical: "/search" },
 };
 
 async function SearchForm({ searchParams }: { searchParams: PageProps<"/search">["searchParams"] }) {
@@ -110,7 +112,7 @@ async function Results({ searchParams }: { searchParams: PageProps<"/search">["s
 export default function SearchPage({ searchParams }: PageProps<"/search">) {
   return (
     <div className="container-page pt-10 md:pt-16">
-      <p className="label text-muted">Search</p>
+      <h1 className="label text-muted">Search</h1>
       <Suspense fallback={<div className="mt-8 h-20 border-b border-ink" />}>
         <SearchForm searchParams={searchParams} />
       </Suspense>

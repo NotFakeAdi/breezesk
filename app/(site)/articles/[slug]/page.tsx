@@ -21,7 +21,7 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps<"/articles/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const result = await getArticleBySlug(slug);
-  if (!result || !("article" in result)) return { title: "Not found", robots: { index: false } };
+  if (!result || !("article" in result)) return { title: "Page not found", robots: { index: false } };
   const { article } = result;
   const title = article.seoTitle || article.title;
   const description = article.seoDescription || article.excerpt;

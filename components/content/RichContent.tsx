@@ -18,6 +18,8 @@ import { LiteEmbed } from "./LiteEmbed";
 type Ctx = {
   media: Record<string, MediaItem>;
   ids: Map<JSONContent, string>;
+  /** Subtracted from a heading's level when choosing its tag, so the article's top level is always an <h2>. */
+  headingShift: number;
   footnotes: string[];
 };
 
@@ -133,7 +135,8 @@ function block(node: JSONContent, i: number, ctx: Ctx): ReactNode {
     }
     case "heading": {
       const level = Math.min(4, Math.max(1, Number(attrs.level) || 2));
-      const Tag = (["h2", "h3", "h4", "h5"] as const)[level - 1];
+      // data-level keeps the look the author chose; the tag follows the outline (no skipped levels).
+      const Tag = (["h2", "h3", "h4", "h5"] as const)[Math.max(0, level - 1 - ctx.headingShift)];
       return (
         <Tag key={i} id={ctx.ids.get(node)} data-level={level} style={alignStyle(attrs)}>
           {inline(node.content, ctx)}
@@ -278,6 +281,17 @@ function blocks(nodes: JSONContent[] | undefined, ctx: Ctx): ReactNode[] {
   return (nodes ?? []).map((n, i) => block(n, i, ctx));
 }
 
+/** The highest (smallest-numbered) heading level in the article, or 1 when it has none. */
+function topHeadingLevel(doc: JSONContent): number {
+  let top = 5;
+  const walk = (n: JSONContent) => {
+    if (n.type === "heading") top = Math.min(top, Math.min(4, Math.max(1, Number(n.attrs?.level) || 2)));
+    n.content?.forEach(walk);
+  };
+  walk(doc);
+  return top === 5 ? 1 : top;
+}
+
 export function RichContent({
   doc,
   media = {},
@@ -291,7 +305,7 @@ export function RichContent({
 }) {
   if (!doc || doc.type !== "doc") return null;
   const { ids } = headingIds(doc);
-  const ctx: Ctx = { media, ids, footnotes: [] };
+  const ctx: Ctx = { media, ids, headingShift: topHeadingLevel(doc) - 1, footnotes: [] };
   const body = blocks(doc.content, ctx);
   return (
     <div className={`prose-bsk clearfix ${className}`} data-dropcap={dropCap ? "true" : undefined}>

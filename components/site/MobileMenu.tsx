@@ -11,6 +11,7 @@ export function MobileMenu({ nav, siteName, social }: { nav: NavLink[]; siteName
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const [prevPath, setPrevPath] = useState(pathname);
 
   if (prevPath !== pathname) {
@@ -18,21 +19,47 @@ export function MobileMenu({ nav, siteName, social }: { nav: NavLink[]; siteName
     setOpen(false);
   }
 
+  // Disclosure pattern: the toggle (aria-expanded) stays the control, and since the
+  // open panel covers the page, Tab cycles between the toggle and the panel's links.
   useEffect(() => {
     if (!open) return;
+    const menu = menuRef.current;
+    const toggle = buttonRef.current;
+    menu?.querySelector<HTMLElement>("a[href]")?.focus();
+
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setOpen(false);
-        buttonRef.current?.focus();
+        return;
       }
+      if (e.key !== "Tab" || !menu || !toggle) return;
+      const items = [toggle, ...menu.querySelectorAll<HTMLElement>("a[href], button:not([disabled])")];
+      const at = items.indexOf(document.activeElement as HTMLElement);
+      const next = e.shiftKey ? (at <= 0 ? items.length - 1 : at - 1) : at === -1 || at === items.length - 1 ? 0 : at + 1;
+      e.preventDefault();
+      items[next].focus();
     };
+    // The panel is lg:hidden: rotating a tablet past the breakpoint hides it, so close it
+    // (which also releases the scroll lock below).
+    const wide = window.matchMedia("(min-width: 64rem)");
+    const onWide = () => {
+      if (wide.matches) setOpen(false);
+    };
+
     document.addEventListener("keydown", onKey);
+    wide.addEventListener("change", onWide);
     document.documentElement.style.overflow = "hidden";
     return () => {
       document.removeEventListener("keydown", onKey);
+      wide.removeEventListener("change", onWide);
       document.documentElement.style.overflow = "";
+      // Hand focus back to the toggle, unless the reader has deliberately moved it elsewhere.
+      const active = document.activeElement;
+      if (!active || active === document.body || menu?.contains(active)) toggle?.focus();
     };
   }, [open]);
+
+  const close = () => setOpen(false);
 
   const links: NavLink[] = [...nav, { label: "Archive", href: "/archive" }, { label: "About", href: "/about" }].filter(
     (l, i, all) => all.findIndex((x) => x.href === l.href) === i,
@@ -57,10 +84,8 @@ export function MobileMenu({ nav, siteName, social }: { nav: NavLink[]; siteName
       <AnimatePresence>
         {open ? (
           <motion.div
+            ref={menuRef}
             id="mobile-menu"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Menu"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -77,14 +102,14 @@ export function MobileMenu({ nav, siteName, social }: { nav: NavLink[]; siteName
                     transition={{ delay: 0.03 * i, duration: 0.35, ease: [0.2, 0.7, 0.1, 1] }}
                     className="border-b border-rule-soft"
                   >
-                    <Link href={link.href} className="flex items-baseline justify-between py-4">
+                    <Link href={link.href} onClick={close} className="flex items-baseline justify-between py-4">
                       <span className="headline text-[2rem]">{link.label}</span>
                       <span className="meta">{String(i + 1).padStart(2, "0")}</span>
                     </Link>
                   </motion.li>
                 ))}
               </ul>
-              <Link href="/search" className="label mt-6 inline-flex items-center gap-2">
+              <Link href="/search" onClick={close} className="label mt-6 inline-flex items-center gap-2">
                 Search {siteName} →
               </Link>
               {social.length ? (

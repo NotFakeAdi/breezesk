@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { fontVariables } from "./fonts";
 
+// Next adds the noindex tag to 404s itself. No canonical: a missing page isn't the front page.
 export const metadata: Metadata = {
   title: "Page not found",
-  robots: { index: false },
 };
 
 export default function NotFound() {

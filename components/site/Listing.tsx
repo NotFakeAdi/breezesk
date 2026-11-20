@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import type { ArticleCard as Card } from "@/lib/public/queries";
 import { ArticleCard, ArticleGrid } from "./ArticleCard";
@@ -43,9 +44,23 @@ export function ArticleListing({
   empty: string;
 }) {
   if (!articles.length) {
+    // A page number past the end (an old link, or a hand-typed ?page=99) isn't "nothing here yet".
+    const pastTheEnd = page > 1 && pages >= 1;
     return (
       <div className="container-page mt-16">
-        <p className="border-y border-rule-soft py-16 text-center font-serif text-2xl text-muted">{empty}</p>
+        <p className="border-y border-rule-soft py-16 text-center font-serif text-2xl text-muted">
+          {pastTheEnd ? (
+            <>
+              There’s no page {page} here.{" "}
+              <Link href={makeHref(1)} className="text-ink underline decoration-rule-soft underline-offset-4 hover:decoration-ink">
+                Back to the first page
+              </Link>
+              .
+            </>
+          ) : (
+            empty
+          )}
+        </p>
       </div>
     );
   }

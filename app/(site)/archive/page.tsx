@@ -5,12 +5,18 @@ import { ListingHeader } from "@/components/site/Listing";
 import { Pagination, parsePage } from "@/components/site/Pagination";
 import { formatDate, plural } from "@/lib/format";
 import { getArchivePage, getCategories, getPublicStats, type ArticleCard } from "@/lib/public/queries";
+import { pageOpenGraph } from "@/lib/public/site";
 
-export const metadata: Metadata = {
-  title: "Archive",
-  description: "Everything I’ve published, newest first.",
-  alternates: { canonical: "/archive" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const title = "Archive";
+  const description = "Everything I’ve published, newest first.";
+  return {
+    title,
+    description,
+    alternates: { canonical: "/archive" },
+    openGraph: await pageOpenGraph({ title, description, path: "/archive" }),
+  };
+}
 
 function groupByMonth(articles: ArticleCard[]) {
   const groups: { label: string; items: ArticleCard[] }[] = [];
@@ -81,7 +87,19 @@ async function ArchiveList({ searchParams }: { searchParams: PageProps<"/archive
         </div>
       ) : (
         <p className="py-20 text-center font-serif text-2xl text-muted">
-          {section ? "Nothing in this section yet." : "Nothing here yet. My first piece is on its way."}
+          {page > 1 ? (
+            <>
+              There’s no page {page} here.{" "}
+              <Link href={makeHref(1)} className="text-ink underline decoration-rule-soft underline-offset-4 hover:decoration-ink">
+                Back to the first page
+              </Link>
+              .
+            </>
+          ) : section ? (
+            "Nothing in this section yet."
+          ) : (
+            "Nothing here yet. My first piece is on its way."
+          )}
         </p>
       )}
       <Pagination page={page} pages={data.pages} makeHref={makeHref} />

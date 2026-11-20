@@ -1,7 +1,7 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- YouTube poster is a remote thumbnail loaded on demand */
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { embedFrameSrc, embedThumbnail, PROVIDER_LABEL } from "@/lib/content/embeds";
 import type { EmbedProvider } from "@/lib/content/types";
 
@@ -22,6 +22,19 @@ export function LiteEmbed({
   title?: string;
 }) {
   const [active, setActive] = useState(false);
+  const boxRef = useRef<HTMLDivElement>(null);
+  // Cache Components keeps a page the reader leaves mounted but hidden (React
+  // <Activity>): state survives, effects are torn down. Go back to the poster
+  // then, so a playing video does not carry on, unseen, on the page they left.
+  // A state update inside a hidden Activity only renders at idle priority, so
+  // the frame is also blanked right away to stop the sound now.
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    return () => {
+      box?.querySelector("iframe")?.setAttribute("src", "about:blank");
+      setActive(false);
+    };
+  }, []);
   const src = embedFrameSrc(provider, embedId, interval);
   const thumb = embedThumbnail(provider, embedId);
   const isChart = provider === "tradingview";
@@ -29,7 +42,7 @@ export function LiteEmbed({
   if (!src) return null;
 
   return (
-    <div className={`relative w-full overflow-hidden bg-ink ${isChart ? "aspect-[4/3] sm:aspect-[16/9]" : "aspect-video"}`}>
+    <div ref={boxRef} className={`relative w-full overflow-hidden bg-ink ${isChart ? "aspect-[4/3] sm:aspect-[16/9]" : "aspect-video"}`}>
       {active ? (
         <iframe
           src={src}

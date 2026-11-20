@@ -5,6 +5,7 @@ import { ArticleListing, ListingHeader, ListingSkeleton } from "@/components/sit
 import { parsePage } from "@/components/site/Pagination";
 import { plural } from "@/lib/format";
 import { getPopularTags, getTagPage } from "@/lib/public/queries";
+import { pageOpenGraph } from "@/lib/public/site";
 
 /**
  * The slug is resolved before rendering (not streamed behind Suspense) so an
@@ -21,11 +22,15 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps<"/tag/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const data = await getTagPage(slug, 1);
-  if (!data || data.total === 0) return { title: "Page not found", robots: { index: false } };
+  // Next adds the noindex tag to 404s itself.
+  if (!data || data.total === 0) return { title: "Page not found" };
+  const title = `#${data.tag.name}`;
+  const description = data.tag.description || `Pieces I’ve tagged ${data.tag.name}.`;
   return {
-    title: `#${data.tag.name}`,
-    description: data.tag.description || `Pieces I’ve tagged ${data.tag.name}.`,
+    title,
+    description,
     alternates: { canonical: `/tag/${slug}` },
+    openGraph: await pageOpenGraph({ title, description, path: `/tag/${slug}` }),
   };
 }
 

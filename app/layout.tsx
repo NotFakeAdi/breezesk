@@ -14,8 +14,8 @@ export async function generateMetadata(): Promise<Metadata> {
     description: general.description,
     applicationName: general.siteName,
     authors: [{ name: general.authorName }],
+    // No site-wide canonical: pages that don't set their own (404s) would otherwise all claim to be the front page.
     alternates: {
-      canonical: "/",
       types: { "application/rss+xml": [{ url: "/feed.xml", title: general.siteName }] },
     },
     openGraph: {

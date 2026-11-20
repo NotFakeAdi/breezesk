@@ -6,6 +6,7 @@ import { Faq } from "@/components/site/Faq";
 import { collectMediaIds } from "@/lib/content/sanitize";
 import { getMediaByIds } from "@/lib/media/service";
 import { getMedia } from "@/lib/public/queries";
+import { pageOpenGraph } from "@/lib/public/site";
 import { getSiteSettings } from "@/lib/settings";
 import { cacheLife, cacheTag } from "next/cache";
 import { TAGS } from "@/lib/cache";
@@ -14,10 +15,12 @@ import { extractText } from "@/lib/content/text";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { about, general } = await getSiteSettings();
+  const description = about.intro || general.description;
   return {
     title: about.title,
-    description: about.intro || general.description,
+    description,
     alternates: { canonical: "/about" },
+    openGraph: await pageOpenGraph({ title: about.title, description, path: "/about" }),
   };
 }
 

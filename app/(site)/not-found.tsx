@@ -1,0 +1,29 @@
+import Link from "next/link";
+
+/**
+ * Shown when an article, section or tag doesn't exist. Lives inside the
+ * site's layout, so readers keep the masthead and footer (and crawlers get
+ * real HTML, not an empty error shell).
+ */
+export default function SiteNotFound() {
+  return (
+    <div className="container-page flex flex-col justify-center py-20 md:py-28">
+      <p className="meta">Error 404</p>
+      <h1 className="headline mt-4 max-w-4xl text-[3.25rem] leading-[0.95] sm:text-7xl lg:text-[7rem]">This page isn’t here.</h1>
+      <p className="mt-8 max-w-xl font-serif text-xl text-ink-2">
+        It may have moved, or I never wrote it. The archive has everything I’ve published.
+      </p>
+      <div className="mt-10 flex flex-wrap gap-6 border-t border-ink pt-5">
+        <Link href="/" className="label link-underline">
+          Front page →
+        </Link>
+        <Link href="/archive" className="label link-underline">
+          The archive →
+        </Link>
+        <Link href="/search" className="label link-underline">
+          Search →
+        </Link>
+      </div>
+    </div>
+  );
+}

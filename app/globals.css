@@ -169,6 +169,8 @@ iframe {
   letter-spacing: var(--headline-tracking);
   line-height: 1.04;
   text-wrap: balance;
+  /* A single word wider than a phone ("#cryptocurrencies" at 48px) breaks instead of scrolling the page sideways. */
+  overflow-wrap: break-word;
 }
 
 /* Titles set at text sizes (ranked lists, FAQ questions): regular serif, or semibold sans. */
@@ -344,6 +346,9 @@ iframe {
   line-height: 1.62;
   color: var(--ink-2);
   font-feature-settings: "onum", "kern", "liga";
+  /* Long pasted URLs and words break rather than push the page wider than the screen (inherited by links,
+     inline code, headings and captions; pre keeps white-space: pre and scrolls). */
+  overflow-wrap: break-word;
 }
 
 /* A grotesk reads larger than Newsreader at the same size: set it a step smaller, with lining figures. */

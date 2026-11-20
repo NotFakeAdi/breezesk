@@ -6,14 +6,19 @@ import { Eyebrow } from "@/components/site/Eyebrow";
 import { Pagination, parsePage } from "@/components/site/Pagination";
 import { plural } from "@/lib/format";
 import { getCategories, getPopularTags, searchArticles } from "@/lib/public/queries";
+import { pageOpenGraph } from "@/lib/public/site";
 
-export const metadata: Metadata = {
-  title: "Search",
-  description: "Search everything I’ve written.",
-  robots: { index: false, follow: true },
-  // Its own address, not the front page's (the root layout's default canonical is "/").
-  alternates: { canonical: "/search" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const title = "Search";
+  const description = "Search everything I’ve written.";
+  return {
+    title,
+    description,
+    robots: { index: false, follow: true },
+    alternates: { canonical: "/search" },
+    openGraph: await pageOpenGraph({ title, description, path: "/search" }),
+  };
+}
 
 async function SearchForm({ searchParams }: { searchParams: PageProps<"/search">["searchParams"] }) {
   const q = (await searchParams).q;

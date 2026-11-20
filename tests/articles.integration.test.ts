@@ -136,6 +136,67 @@ describe.skipIf(!TEST_URL)("article lifecycle (Postgres)", () => {
     expect(promoted.map((p) => p.id)).toContain(a.id);
   });
 
+  it('"Publish now" on a scheduled article uses the server clock', async () => {
+    const a = await fresh("Brought forward");
+    const future = new Date(Date.now() + 3_600_000).toISOString();
+    const s = await service.publishArticle({ id: a.id, baseVersion: a.version, state: { ...a.state, content: doc("soon") }, publishAt: future, userId });
+    expect(s.ok && s.status).toBe("scheduled");
+    const cur = await service.getEditorArticle(a.id);
+    const res = await service.publishArticle({ id: a.id, baseVersion: cur!.version, publishAt: "now", userId });
+    expect(res.ok && res.status).toBe("published");
+    expect(new Date(res.publishedAt!).getTime()).toBeLessThanOrEqual(Date.now());
+  });
+
+  /** A live article with saved-but-unpublished edits (slug "wanted", cover + OG image). */
+  async function liveWithPendingEdits() {
+    const [img] = await dbmod
+      .db()
+      .insert(dbmod.schema.media)
+      .values({ storageKey: `media/test/${crypto.randomUUID()}.jpg`, filename: "a.jpg", mimeType: "image/jpeg", status: "ready" })
+      .returning();
+    const a = await fresh("Live piece");
+    const pub = await service.publishArticle({ id: a.id, baseVersion: a.version, state: { ...a.state, content: doc("body") }, userId });
+    expect(pub.ok).toBe(true);
+    const live = await service.getEditorArticle(a.id);
+    const save = await service.saveArticle({
+      id: a.id,
+      baseVersion: live!.version,
+      state: { ...live!.state, slug: "wanted", coverImageId: img.id, ogImageId: img.id },
+      reason: "manual",
+      userId,
+    });
+    expect(save.ok && save.slug).toBe("wanted");
+    return { id: a.id, imageId: img.id };
+  }
+
+  it("unpublishing folds in pending edits whose slug was taken in the meantime", async () => {
+    const { eq } = await import("drizzle-orm");
+    const { id: articleId } = await liveWithPendingEdits();
+    const other = await fresh("Other");
+    const taken = await service.saveArticle({ id: other.id, baseVersion: other.version, state: { ...other.state, slug: "wanted" }, reason: "manual", userId });
+    expect(taken.ok && taken.slug).toBe("wanted");
+
+    expect(await service.withdrawArticle({ id: articleId, to: "draft", userId })).not.toBeNull();
+    const [row] = await dbmod.db().select().from(dbmod.schema.articles).where(eq(dbmod.schema.articles.id, articleId));
+    expect(row.status).toBe("draft");
+    expect(row.slug).toBe("wanted-2");
+    expect(row.workingCopy).toBeNull();
+  });
+
+  it("archiving folds in pending edits whose images were deleted", async () => {
+    const { eq } = await import("drizzle-orm");
+    const { id: articleId, imageId } = await liveWithPendingEdits();
+    await dbmod.db().delete(dbmod.schema.media).where(eq(dbmod.schema.media.id, imageId)); // "Delete anyway"
+
+    expect(await service.withdrawArticle({ id: articleId, to: "archived", userId })).not.toBeNull();
+    const [row] = await dbmod.db().select().from(dbmod.schema.articles).where(eq(dbmod.schema.articles.id, articleId));
+    expect(row.status).toBe("archived");
+    expect(row.slug).toBe("wanted");
+    expect(row.coverImageId).toBeNull();
+    expect(row.ogImageId).toBeNull();
+    expect(row.workingCopy).toBeNull();
+  });
+
   it("refuses to publish an empty or untitled article", async () => {
     const a = await fresh("");
     const res = await service.publishArticle({ id: a.id, baseVersion: a.version, userId });

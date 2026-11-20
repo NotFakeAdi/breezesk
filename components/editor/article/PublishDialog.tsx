@@ -19,6 +19,7 @@ type Props = {
   pending: boolean;
   /** Saving is blocked by a conflict that must be resolved first. */
   blocked: boolean;
+  /** `publishAt`: an ISO date, or "now" to publish by the server's clock (a fast browser clock would schedule it). */
   onPublish: (publishAt?: string) => Promise<PublishResult>;
   onUnpublish: () => Promise<{ ok: boolean; error?: string }>;
 };
@@ -235,7 +236,7 @@ function PublishPanel({ onClose, info, pending, blocked, onPublish, onUnpublish 
             ) : null}
             <Button
               variant={pending ? "secondary" : "primary"}
-              onClick={() => publish("now", new Date().toISOString())}
+              onClick={() => publish("now", "now")}
               disabled={blocked}
               loading={busy === "now"}
             >

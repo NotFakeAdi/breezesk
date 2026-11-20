@@ -465,6 +465,7 @@ export type PublishOutcome = SaveResult & { status?: ArticleStatus; publishedAt?
  * Publishes (or schedules, or updates) an article. If `state` is given it is
  * saved first in the same transaction. `publishAt`:
  *   - undefined: keep the existing publish date for a live article, else now
+ *   - "now": publish immediately by the server's clock (e.g. "Publish now" on a scheduled post)
  *   - ISO date in the future: schedule
  *   - ISO date in the past: publish, back-dated
  */
@@ -472,6 +473,7 @@ export async function publishArticle(input: {
   id: string;
   baseVersion: number;
   state?: unknown;
+  /** "now" or an ISO date; see above. */
   publishAt?: string | null;
   userId: string;
 }): Promise<PublishOutcome> {
@@ -495,7 +497,9 @@ export async function publishArticle(input: {
 
     const now = new Date();
     let at: Date;
-    if (input.publishAt) {
+    if (input.publishAt === "now") {
+      at = now;
+    } else if (input.publishAt) {
       at = new Date(input.publishAt);
       if (Number.isNaN(at.getTime())) return { ok: false, code: "invalid", error: "Invalid publish date." };
     } else if (isCommitted(row.status) && row.publishedAt) {
@@ -559,7 +563,13 @@ export async function withdrawArticle(input: { id: string; to: "draft" | "archiv
   return db().transaction(async (tx) => {
     const row = await lockRow(tx, input.id);
     if (!row) return null;
-    if (row.workingCopy) await writeLive(tx, row.id, fromWorkingCopy(row.workingCopy));
+    if (row.workingCopy) {
+      // Same checks as publishing: the pending slug may have been taken since it was
+      // saved, and its category, tags or images may have been deleted.
+      const prepared = await prepareState(tx, row.id, fromWorkingCopy(row.workingCopy));
+      if (!prepared.ok) throw new Error(`Invalid pending edits on article ${row.id}: ${prepared.error}`);
+      await writeLive(tx, row.id, prepared.state);
+    }
     await tx
       .update(schema.articles)
       .set({

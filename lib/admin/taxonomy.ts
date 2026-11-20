@@ -97,15 +97,27 @@ function isUniqueViolation(err: unknown): boolean {
   return e?.code === "23505" || e?.cause?.code === "23505";
 }
 
+type NavigationValue = { items?: { label: string; href: string }[] };
+
+async function readNavigation(tx: Tx): Promise<NavigationValue | undefined> {
+  const [row] = await tx.select().from(schema.siteSettings).where(eq(schema.siteSettings.key, "navigation"));
+  return row?.value as NavigationValue | undefined;
+}
+
+/** True when `href` is the category page `/category/<slug>` (optionally with a sub-path, query or fragment). */
+function pointsAtCategory(href: string, slug: string): boolean {
+  const base = `/category/${slug}`;
+  return href === base || href.startsWith(`${base}/`) || href.startsWith(`${base}?`) || href.startsWith(`${base}#`);
+}
+
 /** Rewrites `/category/<old>` links in the navigation settings when a category slug changes. Returns links updated. */
 async function rewriteNavigationLinks(tx: Tx, oldSlug: string, newSlug: string): Promise<number> {
-  const [row] = await tx.select().from(schema.siteSettings).where(eq(schema.siteSettings.key, "navigation"));
-  const value = row?.value as { items?: { label: string; href: string }[] } | undefined;
+  const value = await readNavigation(tx);
   if (!value?.items?.length) return 0;
   const from = `/category/${oldSlug}`;
   let changed = 0;
   const items = value.items.map((item) => {
-    if (item.href === from || item.href.startsWith(`${from}/`) || item.href.startsWith(`${from}?`)) {
+    if (pointsAtCategory(item.href, oldSlug)) {
       changed++;
       return { ...item, href: `/category/${newSlug}${item.href.slice(from.length)}` };
     }
@@ -118,6 +130,21 @@ async function rewriteNavigationLinks(tx: Tx, oldSlug: string, newSlug: string):
       .where(eq(schema.siteSettings.key, "navigation"));
   }
   return changed;
+}
+
+/** Removes navigation links to `/category/<slug>` when that category is deleted (they would 404). Returns links removed. */
+async function removeNavigationLinks(tx: Tx, slug: string): Promise<number> {
+  const value = await readNavigation(tx);
+  if (!value?.items?.length) return 0;
+  const items = value.items.filter((item) => !pointsAtCategory(item.href, slug));
+  const removed = value.items.length - items.length;
+  if (removed) {
+    await tx
+      .update(schema.siteSettings)
+      .set({ value: { ...value, items } })
+      .where(eq(schema.siteSettings.key, "navigation"));
+  }
+  return removed;
 }
 
 /* ------------------------------------------------------------------ */
@@ -196,6 +223,7 @@ export async function reorderCategories(ids: string[]) {
 /**
  * Deletes a category. Its articles are either moved to `moveToId` or left
  * uncategorised; homepage sections that pointed at it follow the same choice.
+ * Navigation links to its page are removed.
  */
 export async function deleteCategory(id: string, moveToId: string | null) {
   return db().transaction(async (tx) => {
@@ -235,8 +263,10 @@ export async function deleteCategory(id: string, moveToId: string | null) {
       update categories c set position = o.rn - 1
       from (select id, row_number() over (order by position, name) as rn from categories) o
       where c.id = o.id and c.position <> o.rn - 1`);
+    // Header links to the deleted category would 404. (The caller invalidates the settings cache tag.)
+    const navLinksRemoved = await removeNavigationLinks(tx, category.slug);
 
-    return { category, target, moved: moved.length };
+    return { category, target, moved: moved.length, navLinksRemoved };
   });
 }
 

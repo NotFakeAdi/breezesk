@@ -285,6 +285,10 @@ export function Dialog({
   size?: "sm" | "md" | "lg" | "xl";
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  // A click lands on the <dialog> itself only from the backdrop, but also when a
+  // drag (say, selecting text in a field) starts inside and ends over the
+  // backdrop. Only a press that began on the backdrop closes the dialog.
+  const pressedBackdrop = useRef(false);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -305,8 +309,13 @@ export function Dialog({
         e.preventDefault();
         onClose();
       }}
+      onPointerDown={(e) => {
+        pressedBackdrop.current = e.target === ref.current;
+      }}
       onClick={(e) => {
-        if (e.target === ref.current) onClose();
+        const fromBackdrop = pressedBackdrop.current;
+        pressedBackdrop.current = false;
+        if (fromBackdrop && e.target === ref.current) onClose();
       }}
       className={cx(
         "m-auto w-[calc(100%-2rem)] border border-ink bg-paper p-0 text-ink backdrop:bg-ink/40 backdrop:backdrop-blur-[1px]",

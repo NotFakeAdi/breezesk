@@ -69,7 +69,12 @@ export async function publishArticleAction(input: {
   try {
     const { user } = await requireAdmin();
     const parsed = z
-      .object({ id, baseVersion: z.number().int().min(1), publishAt: z.iso.datetime({ offset: true }).nullish() })
+      .object({
+        id,
+        baseVersion: z.number().int().min(1),
+        // "now" = the server's clock (a browser clock running fast would otherwise schedule the post).
+        publishAt: z.union([z.literal("now"), z.iso.datetime({ offset: true })]).nullish(),
+      })
       .parse(input);
     const result = await service.publishArticle({ ...parsed, state: input.state, userId: user.id });
     if (result.ok) {

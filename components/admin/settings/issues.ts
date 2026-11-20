@@ -22,6 +22,7 @@ export const FIELD_LABELS: Record<string, string> = {
   // Appearance
   accent: "Accent colour",
   paper: "Paper tone",
+  typeface: "Typography",
   showReadingProgress: "Reading progress bar",
   // Navigation
   items: "Navigation",

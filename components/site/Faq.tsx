@@ -24,7 +24,7 @@ export function Faq({ title, items, id = "questions" }: { title: string; items: 
                 <span aria-hidden className="meta tabular mt-[0.45em] shrink-0">
                   {String(i + 1).padStart(2, "0")}
                 </span>
-                <span className="font-serif text-[1.25rem] leading-snug text-ink transition-colors group-hover:text-accent md:text-[1.5rem]">
+                <span className="voice-title text-[1.25rem] leading-snug text-ink transition-colors group-hover:text-accent md:text-[1.5rem]">
                   {item.question}
                 </span>
               </span>

@@ -29,7 +29,7 @@ export function Cover({
     // Typographic stand-in when an article has no cover image.
     return (
       <div className={`relative ${aspect} overflow-hidden bg-paper-2 ${className}`} aria-hidden>
-        <span className="absolute -bottom-[0.18em] right-3 font-serif text-[9rem] italic leading-none text-ink/[0.07] md:text-[11rem]">
+        <span className="absolute -bottom-[0.18em] right-3 font-serif voice-italic text-[9rem] leading-none text-ink/[0.07] md:text-[11rem]">
           {card.title.trim().charAt(0) || "B"}
         </span>
         {card.category ? <span className="label absolute left-4 top-4 text-muted">{card.category.name}</span> : null}

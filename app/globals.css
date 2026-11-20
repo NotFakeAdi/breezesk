@@ -8,7 +8,8 @@
 
 @theme inline {
   --font-sans: var(--font-grotesk), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-newsreader), ui-serif, Georgia, serif;
+  /* The editorial face: Newsreader, or the grotesk in the "sans" type style (see --face below). */
+  --font-serif: var(--face);
   --font-mono: var(--font-plex-mono), ui-monospace, SFMono-Regular, monospace;
 
   --color-paper: var(--paper);
@@ -63,6 +64,33 @@
 :root[data-paper="white"] {
   --paper: #ffffff;
   --paper-2: #f3f3f1;
+}
+
+/* Type style (Settings → Appearance → Typography), set as data-type on <html>.
+   "sans": one grotesk for everything, headlines semibold and tight, quotes upright.
+   "serif": Newsreader for headlines, quotes and reading, as in the first design.
+   Any element can carry data-type to show the other style (the CMS preview does). */
+:root,
+[data-type="serif"] {
+  --face: var(--font-newsreader), ui-serif, Georgia, serif;
+  --headline-weight: 400;
+  --headline-tracking: -0.018em;
+  --subhead-weight: 450;
+  --subhead-tracking: -0.015em;
+  --title-weight: 400;
+  --title-tracking: 0em;
+  --voice-italic: italic;
+}
+
+[data-type="sans"] {
+  --face: var(--font-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --headline-weight: 600;
+  --headline-tracking: -0.035em;
+  --subhead-weight: 600;
+  --subhead-tracking: -0.025em;
+  --title-weight: 600;
+  --title-tracking: -0.02em;
+  --voice-italic: normal;
 }
 
 @layer base {
@@ -135,12 +163,24 @@ iframe {
 }
 
 @utility headline {
-  font-family: var(--font-serif);
+  font-family: var(--face);
   font-optical-sizing: auto;
-  font-weight: 400;
-  letter-spacing: -0.018em;
+  font-weight: var(--headline-weight);
+  letter-spacing: var(--headline-tracking);
   line-height: 1.04;
   text-wrap: balance;
+}
+
+/* Titles set at text sizes (ranked lists, FAQ questions): regular serif, or semibold sans. */
+@utility voice-title {
+  font-family: var(--face);
+  font-weight: var(--title-weight);
+  letter-spacing: var(--title-tracking);
+}
+
+/* Italic for display text (quotes, essay titles) in the serif style; upright in sans. */
+@utility voice-italic {
+  font-style: var(--voice-italic);
 }
 
 @utility rule-top {
@@ -298,12 +338,19 @@ iframe {
 
 .prose-bsk {
   --prose-size: clamp(1.125rem, 0.4vw + 1.02rem, 1.3125rem);
-  font-family: var(--font-serif);
+  font-family: var(--face);
   font-optical-sizing: auto;
   font-size: var(--prose-size);
   line-height: 1.62;
   color: var(--ink-2);
   font-feature-settings: "onum", "kern", "liga";
+}
+
+/* A grotesk reads larger than Newsreader at the same size: set it a step smaller, with lining figures. */
+[data-type="sans"] .prose-bsk {
+  --prose-size: clamp(1.0625rem, 0.3vw + 0.98rem, 1.1875rem);
+  line-height: 1.65;
+  font-feature-settings: "kern", "liga";
 }
 
 .prose-bsk > * {
@@ -323,7 +370,7 @@ iframe {
   float: left;
   font-size: 4.6em;
   line-height: 0.82;
-  font-weight: 400;
+  font-weight: var(--headline-weight);
   padding: 0.06em 0.09em 0 0;
   color: var(--ink);
 }
@@ -333,9 +380,9 @@ iframe {
 .prose-bsk h4,
 .prose-bsk h5 {
   color: var(--ink);
-  font-family: var(--font-serif);
-  font-weight: 450;
-  letter-spacing: -0.015em;
+  font-family: var(--face);
+  font-weight: var(--subhead-weight);
+  letter-spacing: var(--subhead-tracking);
   text-wrap: balance;
   scroll-margin-top: 6rem;
 }
@@ -450,7 +497,7 @@ iframe {
 .prose-bsk blockquote {
   border-left: 1px solid var(--ink);
   padding-left: 1.4em;
-  font-style: italic;
+  font-style: var(--voice-italic);
   color: var(--ink);
 }
 
@@ -561,10 +608,11 @@ iframe {
   text-align: center;
 }
 .prose-bsk .pull-quote p {
-  font-family: var(--font-serif);
+  font-family: var(--face);
+  font-weight: var(--headline-weight);
   font-size: clamp(1.6rem, 2.6vw, 2.35rem);
   line-height: 1.16;
-  letter-spacing: -0.015em;
+  letter-spacing: var(--subhead-tracking);
   color: var(--ink);
   text-wrap: balance;
 }

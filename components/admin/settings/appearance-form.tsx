@@ -22,6 +22,19 @@ const PAPERS = {
   white: { name: "Pure white", value: "#FFFFFF", description: "Crisp white, for a starker page." },
 } as const;
 
+const TYPEFACES = {
+  sans: {
+    name: "Uniform sans",
+    sample: "Aa",
+    description: "One clean typeface for headlines, quotes and reading. Modern and consistent.",
+  },
+  serif: {
+    name: "Editorial serif",
+    sample: "Aa",
+    description: "Newsreader headlines and reading, like a printed magazine. The first design.",
+  },
+} as const;
+
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
 function luminance(hex: string) {
@@ -37,13 +50,14 @@ function contrastRatio(a: string, b: string) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-/** Edits the `appearance` setting: accent colour, paper tone, reading progress. */
+/** Edits the `appearance` setting: accent colour, paper tone, type style, reading progress. */
 export function AppearanceForm({ initial, siteName }: { initial: AppearanceSettings; siteName: string }) {
   const toast = useToast();
   const uid = useId();
   const [baseline, setBaseline] = useState(initial);
   const [accentInput, setAccentInput] = useState(initial.accent.toUpperCase());
   const [paper, setPaper] = useState(initial.paper);
+  const [typeface, setTypeface] = useState(initial.typeface);
   const [progress, setProgress] = useState(initial.showReadingProgress);
   const [saving, startSaving] = useTransition();
 
@@ -53,6 +67,7 @@ export function AppearanceForm({ initial, siteName }: { initial: AppearanceSetti
   const dirty =
     accentInput.trim().toUpperCase() !== baseline.accent.toUpperCase() ||
     paper !== baseline.paper ||
+    typeface !== baseline.typeface ||
     progress !== baseline.showReadingProgress;
   useUnsavedChanges(dirty);
 
@@ -67,7 +82,7 @@ export function AppearanceForm({ initial, siteName }: { initial: AppearanceSetti
       return;
     }
     startSaving(async () => {
-      const res = await saveAppearanceSettingsAction({ accent, paper, showReadingProgress: progress });
+      const res = await saveAppearanceSettingsAction({ accent, paper, typeface, showReadingProgress: progress });
       if (!res.ok) return toast.show(res.error, "error");
       setBaseline(res.data);
       setAccentInput(res.data.accent.toUpperCase());
@@ -78,6 +93,7 @@ export function AppearanceForm({ initial, siteName }: { initial: AppearanceSetti
   function discard() {
     setAccentInput(baseline.accent.toUpperCase());
     setPaper(baseline.paper);
+    setTypeface(baseline.typeface);
     setProgress(baseline.showReadingProgress);
   }
 
@@ -192,6 +208,46 @@ export function AppearanceForm({ initial, siteName }: { initial: AppearanceSetti
             </div>
           </fieldset>
 
+          {/* Type style */}
+          <fieldset className="space-y-3">
+            <legend className="label mb-1 text-ink">Typography</legend>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {(Object.keys(TYPEFACES) as (keyof typeof TYPEFACES)[]).map((key) => {
+                const option = TYPEFACES[key];
+                const selected = typeface === key;
+                return (
+                  <label
+                    key={key}
+                    className={cx(
+                      "flex cursor-pointer items-start gap-3 border p-4 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent",
+                      selected ? "border-ink" : "border-rule-soft hover:border-muted",
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name={`${uid}-typeface`}
+                      value={key}
+                      checked={selected}
+                      onChange={() => setTypeface(key)}
+                      className="sr-only"
+                    />
+                    <span
+                      aria-hidden
+                      data-type={key}
+                      className="headline grid size-10 shrink-0 place-items-center border border-rule-soft text-[1.35rem] text-ink"
+                    >
+                      {option.sample}
+                    </span>
+                    <span>
+                      <span className="block text-sm font-medium text-ink">{option.name}</span>
+                      <span className="mt-1 block text-[0.8125rem] text-muted">{option.description}</span>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+
           {/* Reading progress */}
           <fieldset className="space-y-3">
             <legend className="label mb-1 text-ink">Reading</legend>
@@ -209,7 +265,7 @@ export function AppearanceForm({ initial, siteName }: { initial: AppearanceSetti
           <h2 id={`${uid}-preview`} className="label text-ink">
             Preview
           </h2>
-          <div aria-hidden className="border border-ink" style={{ background: paperHex }}>
+          <div aria-hidden data-type={typeface} className="border border-ink" style={{ background: paperHex }}>
             <div className="h-0.5 w-full bg-transparent">
               {progress ? <div className="h-full w-[38%]" style={{ background: accent }} /> : null}
             </div>
@@ -237,7 +293,7 @@ export function AppearanceForm({ initial, siteName }: { initial: AppearanceSetti
             </div>
           </div>
           <p className="text-[0.8125rem] text-muted">
-            {PAPERS[paper].name} · accent {accent}
+            {PAPERS[paper].name} · {TYPEFACES[typeface].name.toLowerCase()} · accent {accent}
             {progress ? " · progress bar on" : " · progress bar off"}
           </p>
         </section>

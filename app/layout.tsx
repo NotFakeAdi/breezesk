@@ -47,6 +47,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={fontVariables}
       data-paper={appearance.paper}
+      data-type={appearance.typeface}
       style={{ ["--accent" as string]: appearance.accent }}
     >
       <body className="min-h-dvh">{children}</body>

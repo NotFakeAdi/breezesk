@@ -108,7 +108,7 @@ export function ArticleView({
           {kicker}
           <h1
             className={`headline mx-auto mt-6 max-w-5xl ${
-              layout === "essay" ? "text-[2.6rem] italic sm:text-6xl lg:text-[5rem]" : "text-[2.6rem] sm:text-6xl lg:text-[4.75rem]"
+              layout === "essay" ? "voice-italic text-[2.6rem] sm:text-6xl lg:text-[5rem]" : "text-[2.6rem] sm:text-6xl lg:text-[4.75rem]"
             }`}
           >
             {article.title}

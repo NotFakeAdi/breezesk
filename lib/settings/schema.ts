@@ -80,6 +80,8 @@ export const generalSchema = z.object({
 export const appearanceSchema = z.object({
   accent: hex.default("#1F45F0"),
   paper: z.enum(["paper", "white"]).default("paper"),
+  /** "sans": one grotesk everywhere (uniform, modern). "serif": Newsreader headlines and reading (the first design). */
+  typeface: z.enum(["sans", "serif"]).default("sans"),
   showReadingProgress: z.boolean().default(true),
 });
 

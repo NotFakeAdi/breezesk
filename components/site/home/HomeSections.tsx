@@ -178,7 +178,7 @@ async function renderSection(section: HomepageSection, shown: Set<string>, isFir
           <Reveal>
             <figure className="border-y border-ink py-14 text-center md:py-20">
               <blockquote>
-                <p className="headline mx-auto max-w-5xl text-[2rem] italic leading-[1.1] sm:text-5xl lg:text-[4rem]">
+                <p className="headline voice-italic mx-auto max-w-5xl text-[2rem] leading-[1.1] sm:text-5xl lg:text-[4rem]">
                   “{config.text}”
                 </p>
               </blockquote>
@@ -360,7 +360,7 @@ async function renderSection(section: HomepageSection, shown: Set<string>, isFir
                   <td className="py-5 pr-4 align-baseline md:py-6">
                     <Link
                       href={`/articles/${card.slug}`}
-                      className="font-serif text-[1.3rem] leading-snug text-ink after:absolute after:inset-0 md:text-[1.65rem]"
+                      className="voice-title text-[1.3rem] leading-snug text-ink after:absolute after:inset-0 md:text-[1.65rem]"
                     >
                       {card.title}
                     </Link>

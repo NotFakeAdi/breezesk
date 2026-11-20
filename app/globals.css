@@ -580,6 +580,10 @@ iframe {
     margin-left: 2rem;
   }
 }
+/* A heading, pull quote or full-width image always starts below a floated image. */
+.prose-bsk :is(h2, h3, h4, h5, hr, .pull-quote, .bsk-wide, figure[data-align="center"], figure[data-align="wide"], figure[data-align="full"]) {
+  clear: both;
+}
 .prose-bsk figcaption {
   margin-top: 0.75rem;
   font-family: var(--font-sans);

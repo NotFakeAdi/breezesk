@@ -19,9 +19,11 @@ import {
 } from "@/lib/articles/actions";
 import type { EditorArticle, EditorState } from "@/lib/articles/schema";
 import type { JSONContent } from "@/lib/content/types";
+import { updateMediaAction } from "@/lib/media/actions";
 import type { MediaItem } from "@/lib/media/service";
 import { slugify } from "@/lib/slug";
 import { useAutosave } from "./article/autosave";
+import { AutoLayoutDialog, type AutoLayoutResult } from "./article/AutoLayoutDialog";
 import { SaveBanners } from "./article/Banners";
 import {
   computeStats,
@@ -86,6 +88,7 @@ export function ArticleEditor({ article, taxonomy: initialTaxonomy, media: initi
 
   const [publishOpen, setPublishOpen] = useState(false);
   const [revisionsOpen, setRevisionsOpen] = useState(false);
+  const [layoutOpen, setLayoutOpen] = useState(false);
   const [confirm, setConfirm] = useState<ConfirmKind | null>(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
@@ -376,6 +379,29 @@ export function ArticleEditor({ article, taxonomy: initialTaxonomy, media: initi
     }
   }
 
+  function applyLayout(result: AutoLayoutResult) {
+    if (!editor || editor.isDestroyed) return;
+    // One transaction, so a single Undo restores the text as it was.
+    editor.chain().setContent(result.doc, { emitUpdate: true }).run();
+    if (Object.keys(result.meta).length) updateMeta(result.meta);
+    if (result.media.length)
+      setMedia((m) => {
+        const next = { ...m };
+        for (const item of result.media) next[item.id] ??= item;
+        return next;
+      });
+    for (const { id: mediaId, alt } of result.mediaAlt) {
+      updateMediaAction(mediaId, { alt })
+        .then((res) => {
+          if (res.ok) setMedia((m) => ({ ...m, [mediaId]: res.data }));
+          else toast.show(`The cover description wasn't saved: ${res.error}`, "error");
+        })
+        .catch(() => toast.show("The cover description wasn't saved. Add it under Cover image.", "error"));
+    }
+    setLayoutOpen(false);
+    toast.show("Laid out. Ctrl+Z undoes the changes to the text.", "success");
+  }
+
   function onBack(e: MouseEvent<HTMLAnchorElement>) {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     if (ctrl.hasUnsavedChanges()) {
@@ -456,6 +482,7 @@ export function ArticleEditor({ article, taxonomy: initialTaxonomy, media: initi
             onSave={() => void manualSave()}
             onPreview={() => void preview()}
             onRevisions={() => setRevisionsOpen(true)}
+            onAutoLayout={() => setLayoutOpen(true)}
             onPublish={() => setPublishOpen(true)}
             onUpdate={() => void updateLive()}
             onToggleSidebar={toggleSidebar}
@@ -545,6 +572,15 @@ export function ArticleEditor({ article, taxonomy: initialTaxonomy, media: initi
         blocked={status.kind === "conflict"}
         onPublish={publish}
         onUnpublish={() => withdraw("unpublish")}
+      />
+      <AutoLayoutDialog
+        open={layoutOpen}
+        onClose={() => setLayoutOpen(false)}
+        editor={editor}
+        meta={meta}
+        media={media}
+        categories={taxonomy.categories}
+        onApply={applyLayout}
       />
       <RevisionsDialog open={revisionsOpen} onClose={() => setRevisionsOpen(false)} articleId={id} onRestore={restoreRevision} />
 

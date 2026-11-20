@@ -11,6 +11,7 @@ const PATHS = {
   arrowDown: <path d="M8 3v10M4 9l4 4 4-4" />,
   chevronDown: <path d="m4 6 4 4 4-4" />,
   plus: <path d="M8 3v10M3 8h10" />,
+  layout: <path d="M2.5 2.5h11v3.5h-11zM2.5 8.5h5v5h-5zM10 8.5h3.5M10 11h3.5M10 13.5h3.5" />,
   close: <path d="m4 4 8 8M12 4l-8 8" />,
   more: (
     <g fill="currentColor" stroke="none">

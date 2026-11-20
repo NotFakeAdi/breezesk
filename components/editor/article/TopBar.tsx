@@ -32,6 +32,7 @@ export function TopBar({
   onSave,
   onPreview,
   onRevisions,
+  onAutoLayout,
   onPublish,
   onUpdate,
   onToggleSidebar,
@@ -47,6 +48,7 @@ export function TopBar({
   onSave: () => void;
   onPreview: () => void;
   onRevisions: () => void;
+  onAutoLayout: () => void;
   onPublish: () => void;
   onUpdate: () => void;
   onToggleSidebar: () => void;
@@ -87,6 +89,10 @@ export function TopBar({
         <span className="meta mr-2 hidden tabular normal-case xl:inline" aria-label={`${stats.words} words, ${stats.minutes} minute read`}>
           {numberFormat.format(stats.words)} words · {stats.minutes} min read
         </span>
+        <Button variant="ghost" size="sm" className="max-md:hidden" onClick={onAutoLayout} title="Lay the piece out like the rest of the magazine">
+          <Icon name="layout" />
+          <span className="hidden lg:inline">Auto layout</span>
+        </Button>
         <Button variant="ghost" size="sm" className="max-md:hidden" onClick={onRevisions} title="Version history">
           <Icon name="history" />
           <span className="hidden lg:inline">History</span>
@@ -108,6 +114,9 @@ export function TopBar({
 
         <MenuButton label="More actions" className={buttonClass("ghost", "sm", "w-8 px-0!")} button={<Icon name="more" />}>
           <div className="md:hidden">
+            <MenuItem icon={<Icon name="layout" size={14} />} onSelect={onAutoLayout}>
+              Auto layout
+            </MenuItem>
             <MenuItem icon={<Icon name="eye" size={14} />} onSelect={onPreview}>
               Preview
             </MenuItem>

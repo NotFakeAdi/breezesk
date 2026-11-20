@@ -3,7 +3,7 @@
 import type { Editor } from "@tiptap/core";
 import { useId, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { Button, Checkbox, cx, Dialog, Field, Input, Notice, Select, Spinner, Textarea } from "@/components/admin/ui";
-import { analyse, arrange, cleanDoc, isEmptyDoc, textToDoc, type LayoutPlan } from "@/lib/content/auto-layout";
+import { analyse, arrange, cleanDoc, textToDoc, type LayoutPlan } from "@/lib/content/auto-layout";
 import type { FigureAttrs, JSONContent } from "@/lib/content/types";
 import type { MediaItem } from "@/lib/media/service";
 import { uploadImage } from "@/lib/media/upload-client";
@@ -31,7 +31,18 @@ export type AutoLayoutResult = {
 };
 
 type Upload = { id: string; name: string; progress: number; item: MediaItem | null; error: string | null };
-type ImageRow = { key: string; attrs: FigureAttrs; isNew: boolean; isCurrentCover: boolean };
+type ImageRow = {
+  key: string;
+  /** Unique per row: the same image can be the current cover and also sit in the text, or appear twice. */
+  rowId: string;
+  /** Body images count from 1 in order, matching `[image 2]` in the text; the current cover has none. */
+  number: number | null;
+  /** A second copy of an image already listed: it can't be picked as the cover on its own. */
+  repeat: boolean;
+  attrs: FigureAttrs;
+  isNew: boolean;
+  isCurrentCover: boolean;
+};
 
 const KEEP = "__keep__";
 const NONE = "__none__";
@@ -81,7 +92,10 @@ function AutoLayoutPanel({
   const id = useId();
   // The editor's document as it was when the dialog opened.
   const [editorDoc] = useState(() => plainDoc(editor.getJSON()));
-  const editorHasText = !isEmptyDoc(editorDoc);
+  // Words, not just any content: a doc of only images is one to paste text into.
+  const [editorHasText] = useState(() => analyse(cleanDoc(editorDoc)).blocks.length > 0);
+  // Paste mode keeps the editor's images but not its embedded videos or charts.
+  const [editorHasEmbeds] = useState(() => (editorDoc.content ?? []).some((n) => n.type === "embed" || n.type === "chart"));
   const [mode, setMode] = useState<"editor" | "paste">(editorHasText ? "editor" : "paste");
   const [pasteText, setPasteText] = useState("");
   const [uploads, setUploads] = useState<Upload[]>([]);
@@ -107,14 +121,22 @@ function AutoLayoutPanel({
   const currentCover = meta.coverImageId ? media[meta.coverImageId] : undefined;
   const newKeys = useMemo(() => new Set(uploads.map((u) => u.item?.id).filter(Boolean) as string[]), [uploads]);
   const images: ImageRow[] = useMemo(() => {
+    const seen = new Map<string, number>();
     const rows: ImageRow[] = analysis.images
       .filter((img) => !img.inGallery)
-      .map((img) => ({ key: img.key, attrs: img.attrs, isNew: newKeys.has(img.key), isCurrentCover: false }));
-    if (currentCover) rows.unshift({ key: currentCover.id, attrs: figureFromMedia(currentCover), isNew: false, isCurrentCover: true });
+      .map((img, i) => {
+        const copies = seen.get(img.key) ?? 0;
+        seen.set(img.key, copies + 1);
+        return { key: img.key, rowId: `${img.key}#${copies}`, number: i + 1, repeat: copies > 0, attrs: img.attrs, isNew: newKeys.has(img.key), isCurrentCover: false };
+      });
+    if (currentCover) {
+      rows.unshift({ key: currentCover.id, rowId: `cover:${currentCover.id}`, number: null, repeat: false, attrs: figureFromMedia(currentCover), isNew: false, isCurrentCover: true });
+    }
     return rows;
   }, [analysis, newKeys, currentCover]);
   const bodyImages = images.filter((r) => !r.isCurrentCover);
-  const galleryImages = analysis.images.filter((img) => img.inGallery).length;
+  const galleryImages = analysis.images.filter((img) => img.inGallery);
+  const newRows = bodyImages.filter((r) => r.isNew);
 
   /* ----------------------------- choices ----------------------------- */
 
@@ -136,8 +158,10 @@ function AutoLayoutPanel({
   const needsStandfirst = !meta.excerpt.trim();
   const [standfirst, setStandfirst] = useState<string | null>(null);
   const [pullChoice, setPullChoice] = useState<string | null>(null);
-  const pullDefault = !analysis.hasPullQuote && analysis.words >= 300 ? (analysis.pullQuotes[0] ?? NONE) : NONE;
-  const pull = pullChoice && (pullChoice === NONE || analysis.pullQuotes.includes(pullChoice)) ? pullChoice : pullDefault;
+  // A pull quote sits between two paragraphs, so a one-paragraph piece is offered none.
+  const canQuote = !analysis.hasPullQuote && analysis.paragraphs >= 2 && analysis.pullQuotes.length > 0;
+  const pullDefault = canQuote && analysis.words >= 300 ? analysis.pullQuotes[0] : NONE;
+  const pull = !canQuote ? NONE : pullChoice && (pullChoice === NONE || analysis.pullQuotes.includes(pullChoice)) ? pullChoice : pullDefault;
   const [categoryId, setCategoryId] = useState(meta.categoryId ?? "");
 
   const [imageText, setImageText] = useState<Record<string, { alt: string; caption: string }>>({});
@@ -163,7 +187,9 @@ function AutoLayoutPanel({
   function moveUpload(uid: string, delta: -1 | 1) {
     setUploads((list) => {
       const i = list.findIndex((u) => u.id === uid);
-      const j = i + delta;
+      // Swap with the nearest finished upload: pending and failed ones aren't in the list of images.
+      let j = i + delta;
+      while (j >= 0 && j < list.length && !list[j].item) j += delta;
       if (i < 0 || j < 0 || j >= list.length) return list;
       const next = [...list];
       [next[i], next[j]] = [next[j], next[i]];
@@ -205,9 +231,11 @@ function AutoLayoutPanel({
         extra.push({ id: coverAttrs.mediaId, url: coverAttrs.src, filename: "", mimeType: "", sizeBytes: 0, width: coverAttrs.width, height: coverAttrs.height, alt: coverAttrs.alt, caption: coverAttrs.caption, credit: coverAttrs.credit, blurDataUrl: null, createdAt: "" });
       }
       // Its library description is filled in only when it was written here (the image had none).
+      // The figure in the text can lack one the library already has, so that is checked too.
       const written = imageText[coverAttrs.mediaId]?.alt?.trim();
       const original = images.find((r) => r.key === coverAttrs.mediaId)?.attrs.alt.trim();
-      if (written && !original) mediaAlt.push({ id: coverAttrs.mediaId, alt: written });
+      const library = (media[coverAttrs.mediaId] ?? uploads.find((u) => u.item?.id === coverAttrs.mediaId)?.item)?.alt.trim();
+      if (written && !original && !library) mediaAlt.push({ id: coverAttrs.mediaId, alt: written });
     } else if (cover === KEEP && currentCover && !currentCover.alt.trim()) {
       const alt = imageText[currentCover.id]?.alt?.trim();
       if (alt) mediaAlt.push({ id: currentCover.id, alt });
@@ -219,16 +247,20 @@ function AutoLayoutPanel({
 
   const coverKeyForCheck = cover === KEEP ? meta.coverImageId : cover === NONE ? null : cover;
   const coverRow = images.find((r) => r.key === coverKeyForCheck);
-  const altFor = (r: ImageRow) => (r.attrs.alt || imageText[r.key]?.alt || "").trim();
+  const altFor = (key: string, own: string) => own.trim() || imageText[key]?.alt?.trim() || "";
+  // Gallery images can't be described here, only in the editor, but they still count.
+  const galleryUndescribed = galleryImages.some((img) => !altFor(img.key, img.attrs.alt));
   const checklist: { label: string; done: boolean; note?: string }[] = [
     { label: "Headline", done: !!meta.title.trim(), note: "Write it above the text." },
     { label: "Standfirst under the headline", done: !needsStandfirst || !!standfirstValue.trim() },
     { label: "Cover image", done: !!coverKeyForCheck, note: "Add an image and pick it as the cover." },
-    { label: "Cover image described", done: !coverRow || !!altFor(coverRow), note: "Fill in its description below." },
+    { label: "Cover image described", done: !coverRow || !!altFor(coverRow.key, coverRow.attrs.alt), note: "Fill in its description below." },
     {
       label: "Every image described",
-      done: bodyImages.filter((r) => r.key !== coverKeyForCheck).every((r) => !!altFor(r)),
-      note: "Descriptions are read out to people using screen readers.",
+      done: bodyImages.filter((r) => r.key !== coverKeyForCheck).every((r) => !!altFor(r.key, r.attrs.alt)) && !galleryUndescribed,
+      note: galleryUndescribed
+        ? "Descriptions are read out to people using screen readers. Describe gallery images in the editor."
+        : "Descriptions are read out to people using screen readers.",
     },
     { label: "Category", done: !!categoryId },
   ];
@@ -242,8 +274,21 @@ function AutoLayoutPanel({
         <h3 id={`${id}-text`} className="label text-ink">
           1 · Your text
         </h3>
-        <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Where the text comes from">
+        <div
+          className="grid gap-2 sm:grid-cols-2"
+          role="radiogroup"
+          aria-label="Where the text comes from"
+          onKeyDown={(e) => {
+            // Arrow keys move between the two choices, as in any radio group.
+            if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key) || !editorHasText) return;
+            e.preventDefault();
+            const next = mode === "editor" ? "paste" : "editor";
+            setMode(next);
+            e.currentTarget.querySelector<HTMLElement>(`[data-mode="${next}"]`)?.focus();
+          }}
+        >
           <Choice
+            value="editor"
             checked={mode === "editor"}
             onSelect={() => setMode("editor")}
             disabled={!editorHasText}
@@ -251,6 +296,7 @@ function AutoLayoutPanel({
             text={editorHasText ? "Bold, italics and links you pasted stay as they are." : "The editor is empty."}
           />
           <Choice
+            value="paste"
             checked={mode === "paste"}
             onSelect={() => setMode("paste")}
             title={editorHasText ? "Replace it with pasted text" : "Paste your text"}
@@ -270,13 +316,19 @@ function AutoLayoutPanel({
             <div className="flex flex-wrap items-center justify-between gap-2 text-[0.8125rem] text-muted">
               <span>{analysis.words ? `${analysis.words} words · ${analysis.paragraphs} paragraphs` : "Nothing pasted yet."}</span>
               <span>
-                <input ref={textInput} type="file" accept=".txt,.md,.markdown,text/plain,text/markdown" className="sr-only" onChange={(e) => void readTextFile(e)} />
+                <input ref={textInput} type="file" accept=".txt,.md,.markdown,text/plain,text/markdown" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => void readTextFile(e)} />
                 <button type="button" className="underline underline-offset-2 hover:text-ink" onClick={() => textInput.current?.click()}>
                   Open a .txt or .md file
                 </button>
               </span>
             </div>
-            {editorHasText ? <Notice tone="warning">Applying replaces the text in the editor (images there are kept). Undo (Ctrl+Z) brings it back.</Notice> : null}
+            {editorHasText || editorHasEmbeds ? (
+              <Notice tone="warning">
+                {editorHasEmbeds
+                  ? "Applying replaces the text, videos and charts in the editor (images there are kept). Undo (Ctrl+Z) brings them back."
+                  : "Applying replaces the text in the editor (images there are kept). Undo (Ctrl+Z) brings it back."}
+              </Notice>
+            ) : null}
           </div>
         ) : (
           <p className="text-[0.8125rem] text-muted">
@@ -292,7 +344,7 @@ function AutoLayoutPanel({
             2 · Images, in order
           </h3>
           <span>
-            <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" multiple className="sr-only" onChange={addFiles} />
+            <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" multiple className="sr-only" tabIndex={-1} aria-hidden onChange={addFiles} />
             <Button size="sm" onClick={() => fileInput.current?.click()}>
               <Icon name="plus" size={14} /> Add images
             </Button>
@@ -305,14 +357,13 @@ function AutoLayoutPanel({
           </p>
         ) : (
           <ol className="divide-y divide-rule-soft border-y border-rule-soft">
-            {images.map((row, i) => (
+            {images.map((row) => (
               <ImageRowView
-                key={row.key}
-                number={i + 1}
+                key={row.rowId}
                 row={row}
                 radioName={`${id}-cover`}
-                isCover={(cover === KEEP && row.isCurrentCover) || cover === row.key}
-                canBeCover={!!row.attrs.mediaId}
+                isCover={row.isCurrentCover ? cover === KEEP : cover === row.key && !row.repeat}
+                canBeCover={!!row.attrs.mediaId && !row.repeat}
                 onCover={() => setCoverChoice(row.isCurrentCover ? KEEP : row.key)}
                 text={imageText[row.key] ?? { alt: "", caption: "" }}
                 onText={(t) => setImageText((all) => ({ ...all, [row.key]: t }))}
@@ -324,6 +375,7 @@ function AutoLayoutPanel({
                       }
                     : undefined
                 }
+                canMove={{ earlier: newRows[0] !== row, later: newRows[newRows.length - 1] !== row }}
                 remove={row.isNew ? () => setUploads((list) => list.filter((x) => x.item?.id !== row.key)) : undefined}
               />
             ))}
@@ -341,15 +393,22 @@ function AutoLayoutPanel({
               ))}
           </ol>
         )}
+        {!meta.coverImageId && bodyImages.some((r) => r.attrs.mediaId) ? (
+          // Without this the first image always left the text: there was no way to say "no cover".
+          <label className="flex items-center gap-2 text-[0.8125rem]">
+            <input type="radio" name={`${id}-cover`} className="size-4 accent-ink" checked={cover === NONE} onChange={() => setCoverChoice(NONE)} />
+            No cover image: keep every image in the text
+          </label>
+        ) : null}
         {cover !== KEEP && cover !== NONE ? (
           <p className="text-[0.8125rem] text-muted">The cover image moves to the top of the page, so it isn&rsquo;t repeated in the text.</p>
         ) : null}
-        {bodyImages.length || galleryImages ? (
+        {bodyImages.length || galleryImages.length ? (
           <div className="grid gap-3 pt-1">
             {canSpread ? (
               <Checkbox
                 label="Spread the images through the text"
-                description={mode === "paste" && analysis.markers ? "Images go where you put [image]; any others are spaced out evenly." : "They are placed between paragraphs, evenly, in the order above."}
+                description={analysis.markers ?"Images go where you put [image]; any others are spaced out evenly." : "They are placed between paragraphs, evenly, in the order above."}
                 checked={!spreadOff}
                 onChange={(e) => setSpreadOff(!e.target.checked)}
               />
@@ -368,7 +427,8 @@ function AutoLayoutPanel({
 
         {needsStandfirst ? (
           <Field label="Standfirst" htmlFor={`${id}-standfirst`} hint="The sentence or two under the headline. Also used when the piece is shared.">
-            <Textarea id={`${id}-standfirst`} rows={2} value={standfirstValue} onChange={(e) => setStandfirst(e.target.value)} placeholder="A sentence or two that sets up the piece" />
+            {/* The standfirst is stored up to 600 characters; a limit here beats cutting the author off silently. */}
+            <Textarea id={`${id}-standfirst`} rows={2} maxLength={600} value={standfirstValue} onChange={(e) => setStandfirst(e.target.value)} placeholder="A sentence or two that sets up the piece" />
             {standfirstOptions.length > 1 ? (
               <div className="flex flex-wrap gap-1.5 pt-1">
                 {standfirstOptions.map((s) => (
@@ -376,6 +436,7 @@ function AutoLayoutPanel({
                     key={s}
                     type="button"
                     onClick={() => setStandfirst(s)}
+                    aria-pressed={s === standfirstValue}
                     className={cx("max-w-full truncate border px-2 py-1 text-left text-[0.75rem]", s === standfirstValue ? "border-ink text-ink" : "border-rule-soft text-muted hover:text-ink")}
                     title={s}
                   >
@@ -389,7 +450,7 @@ function AutoLayoutPanel({
           <p className="text-[0.8125rem] text-muted">Your standfirst is kept as it is.</p>
         )}
 
-        {analysis.hasPullQuote ? null : analysis.pullQuotes.length ? (
+        {canQuote ? (
           <fieldset className="space-y-2">
             <legend className="label mb-2 text-ink">Pull quote</legend>
             <p className="-mt-1 text-[0.8125rem] text-muted">A line from your piece, shown large between paragraphs. It is copied word for word.</p>
@@ -455,12 +516,29 @@ function AutoLayoutPanel({
   );
 }
 
-function Choice({ checked, onSelect, title, text, disabled }: { checked: boolean; onSelect: () => void; title: string; text: string; disabled?: boolean }) {
+function Choice({
+  value,
+  checked,
+  onSelect,
+  title,
+  text,
+  disabled,
+}: {
+  value: string;
+  checked: boolean;
+  onSelect: () => void;
+  title: string;
+  text: string;
+  disabled?: boolean;
+}) {
   return (
     <button
       type="button"
       role="radio"
       aria-checked={checked}
+      data-mode={value}
+      // One tab stop for the group, on the chosen option; the arrow keys move between them.
+      tabIndex={checked ? 0 : -1}
       disabled={disabled}
       onClick={onSelect}
       className={cx(
@@ -475,7 +553,6 @@ function Choice({ checked, onSelect, title, text, disabled }: { checked: boolean
 }
 
 function ImageRowView({
-  number,
   row,
   radioName,
   isCover,
@@ -484,9 +561,9 @@ function ImageRowView({
   text,
   onText,
   move,
+  canMove,
   remove,
 }: {
-  number: number;
   row: ImageRow;
   radioName: string;
   isCover: boolean;
@@ -495,8 +572,10 @@ function ImageRowView({
   text: { alt: string; caption: string };
   onText: (t: { alt: string; caption: string }) => void;
   move?: (delta: -1 | 1) => void;
+  canMove: { earlier: boolean; later: boolean };
   remove?: () => void;
 }) {
+  const name = row.number === null ? "the current cover" : `image ${row.number}`;
   const ownAlt = row.attrs.alt.trim();
   const ownCaption = row.attrs.caption.trim();
   const small = row.attrs.width !== null && row.attrs.width < (isCover ? 1600 : 1000);
@@ -506,8 +585,8 @@ function ImageRowView({
         {/* eslint-disable-next-line @next/next/no-img-element -- small admin thumbnail of an already-processed upload */}
         <img src={row.attrs.src} alt="" className="aspect-[4/3] w-full border border-rule-soft object-cover" />
         <p className="meta mt-1 tabular normal-case">
-          {number}
-          {row.isCurrentCover ? " · cover" : row.isNew ? " · new" : ""}
+          {row.number ?? "Cover"}
+          {row.isNew ? " · new" : ""}
         </p>
       </div>
       <div className="min-w-0 flex-1 space-y-2">
@@ -515,6 +594,7 @@ function ImageRowView({
           <label className={cx("flex items-center gap-2 text-[0.8125rem]", !canBeCover && "opacity-50")}>
             <input type="radio" name={radioName} className="size-4 accent-ink" checked={isCover} disabled={!canBeCover} onChange={onCover} />
             Cover
+            <span className="sr-only"> — {name}</span>
           </label>
           {small ? (
             <span className="text-[0.75rem] text-accent">
@@ -525,16 +605,16 @@ function ImageRowView({
             <span className="ml-auto flex items-center gap-1">
               {move ? (
                 <>
-                  <button type="button" aria-label={`Move image ${number} earlier`} className="p-1 text-muted hover:text-ink" onClick={() => move(-1)}>
+                  <button type="button" aria-label={`Move ${name} earlier`} className="p-1 text-muted hover:text-ink disabled:opacity-30" disabled={!canMove.earlier} onClick={() => move(-1)}>
                     <Icon name="arrowUp" size={14} />
                   </button>
-                  <button type="button" aria-label={`Move image ${number} later`} className="p-1 text-muted hover:text-ink" onClick={() => move(1)}>
+                  <button type="button" aria-label={`Move ${name} later`} className="p-1 text-muted hover:text-ink disabled:opacity-30" disabled={!canMove.later} onClick={() => move(1)}>
                     <Icon name="arrowDown" size={14} />
                   </button>
                 </>
               ) : null}
               {remove ? (
-                <button type="button" aria-label={`Remove image ${number}`} className="p-1 text-muted hover:text-danger" onClick={remove}>
+                <button type="button" aria-label={`Remove ${name}`} className="p-1 text-muted hover:text-danger" onClick={remove}>
                   <Icon name="close" size={14} />
                 </button>
               ) : null}
@@ -547,7 +627,7 @@ function ImageRowView({
             {ownAlt}
           </p>
         ) : (
-          <Input aria-label={`Description of image ${number}`} placeholder="Describe the image (read out by screen readers)" value={text.alt} onChange={(e) => onText({ ...text, alt: e.target.value })} className="h-9" />
+          <Input aria-label={`Description of ${name}`} placeholder="Describe the image (read out by screen readers)" value={text.alt} onChange={(e) => onText({ ...text, alt: e.target.value })} className="h-9" />
         )}
         {row.isCurrentCover || isCover ? null : ownCaption ? (
           <p className="text-[0.8125rem] text-ink-2">
@@ -555,7 +635,7 @@ function ImageRowView({
             {ownCaption}
           </p>
         ) : (
-          <Input aria-label={`Caption for image ${number}`} placeholder="Caption (optional)" value={text.caption} onChange={(e) => onText({ ...text, caption: e.target.value })} className="h-9" />
+          <Input aria-label={`Caption for ${name}`} placeholder="Caption (optional)" value={text.caption} onChange={(e) => onText({ ...text, caption: e.target.value })} className="h-9" />
         )}
       </div>
     </li>

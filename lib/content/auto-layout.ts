@@ -155,9 +155,12 @@ function isBlankInline(n: JSONContent): boolean {
   return n.type === "hardBreak" || (n.type === "text" && !(n.text ?? "").trim());
 }
 
+const isCode = (n: JSONContent) => !!n.marks?.some((m) => m.type === "code");
+
 /** Trims one run of inline nodes: no leading/trailing breaks or spaces, single spaces, no spaces around line breaks. */
 function tidyInline(nodes: JSONContent[]): JSONContent[] {
-  const list = nodes.map((n) => (n.type === "text" ? { ...n, text: (n.text ?? "").replace(/[ \t]{2,}/g, " ") } : n));
+  // Spacing inside inline code is part of the code, so it isn't collapsed.
+  const list = nodes.map((n) => (n.type === "text" && !isCode(n) ? { ...n, text: (n.text ?? "").replace(/[ \t]{2,}/g, " ") } : n));
   while (list.length && isBlankInline(list[0])) list.shift();
   while (list.length && isBlankInline(list[list.length - 1])) list.pop();
   for (let i = 0; i < list.length; i++) {
@@ -229,14 +232,30 @@ export function cleanDoc(doc: JSONContent | null | undefined): JSONContent {
 /* analyse                                                                  */
 /* ------------------------------------------------------------------------ */
 
+/** "Dr.", "St.", "e.g.", "U.S.", initials: a full stop that usually doesn't end the sentence. */
+const ABBREVIATION = /^(?:mr|mrs|ms|dr|prof|st|mt|jr|sr|vs|etc|approx|cf|(?:\p{L}\.)*\p{L})\.$/iu;
+
+/**
+ * Splits a line into sentences, each a verbatim slice of it. A sentence ends at
+ * . ! ? or … followed by a space, so "3.5" or "example.com" never split, and
+ * not after an abbreviation or before a lowercase word ("e.g. this"): a cut
+ * there would offer a fragment ("5 percent…", "Smith is…") as a quote.
+ */
 function sentencesOf(text: string): string[] {
   const out: string[] = [];
   for (const line of text.split("\n")) {
-    const parts = line.match(/[^.!?…]+(?:[.!?…]+["'’”)]*|$)/g) ?? [];
-    for (const p of parts) {
-      const s = p.trim();
+    let start = 0;
+    for (const m of line.matchAll(/[.!?…]+["'’”)]*(?=\s|$)/g)) {
+      const end = m.index + m[0].length;
+      const rest = line.slice(end).trimStart();
+      const word = line.slice(start, end).trim().split(/\s+/).pop()?.replace(/^[("'‘“]+/, "") ?? "";
+      if (rest && (/^\p{Ll}/u.test(rest) || (m[0] === "." && ABBREVIATION.test(word)))) continue;
+      const s = line.slice(start, end).trim();
       if (s) out.push(s);
+      start = end;
     }
+    const s = line.slice(start).trim();
+    if (s) out.push(s);
   }
   return out;
 }
@@ -447,13 +466,18 @@ function fillImageText(attrs: FigureAttrs | GalleryImage, text: LayoutPlan["imag
   return next;
 }
 
+/** Just the gallery-image fields, so nothing that belongs to a figure (or anything unknown) is carried across. */
+function pickImage({ mediaId, src, alt, width, height }: GalleryImage): GalleryImage {
+  return { mediaId, src, alt, width, height };
+}
+
 function toGallery(figures: FigureAttrs[]): JSONContent {
   const captions = figures.map((f) => f.caption.trim()).filter(Boolean);
   const n = figures.length;
   return {
     type: "gallery",
     attrs: {
-      images: figures.map(({ mediaId, src, alt, width, height }) => ({ mediaId, src, alt, width, height })),
+      images: figures.map(pickImage),
       caption: captions[0] ?? "",
       columns: n === 2 || n === 4 ? 2 : 3,
     },
@@ -486,6 +510,10 @@ export function arrange(doc: JSONContent, plan: LayoutPlan): { doc: JSONContent;
     return n;
   });
 
+  // The images in the order the author added them, before the cover leaves: what `[image 2]` counts
+  // (and what the dialog numbers), so choosing a cover doesn't shift every number by one.
+  const numbered = nodes.filter((n) => n.type === "figure");
+
   // 3. Cover: the chosen image leaves the body.
   let cover: FigureAttrs | null = null;
   if (plan.coverKey) {
@@ -494,72 +522,85 @@ export function arrange(doc: JSONContent, plan: LayoutPlan): { doc: JSONContent;
       cover = nodes[at].attrs as FigureAttrs;
       nodes.splice(at, 1);
     } else {
-      for (const n of nodes) {
+      for (let g = 0; g < nodes.length; g++) {
+        const n = nodes[g];
         if (n.type !== "gallery") continue;
         const images = (n.attrs?.images ?? []) as GalleryImage[];
         const j = images.findIndex((img) => imageKey(img) === plan.coverKey);
         if (j < 0) continue;
-        cover = { ...images[j], caption: "", credit: "", align: "center" };
-        n.attrs = { ...n.attrs, images: images.filter((_, k) => k !== j) };
+        cover = { ...pickImage(images[j]), caption: "", credit: "", align: "center" };
+        // Only this gallery changes shape: what's left is nothing, a single image, or a smaller gallery.
+        const left = images.filter((_, k) => k !== j);
+        const rest: JSONContent[] =
+          left.length === 0
+            ? []
+            : left.length === 1
+              ? [{ type: "figure", attrs: { ...pickImage(left[0]), caption: String(n.attrs?.caption ?? ""), credit: "", align: "center" } }]
+              : [{ ...n, attrs: { ...n.attrs, images: left } }];
+        nodes.splice(g, 1, ...rest);
         break;
       }
-      nodes = nodes.flatMap((n): JSONContent[] => {
-        if (n.type !== "gallery") return [n];
-        const images = (n.attrs?.images ?? []) as GalleryImage[];
-        if (images.length === 0) return [];
-        if (images.length === 1) return [{ type: "figure", attrs: { ...images[0], caption: String(n.attrs?.caption ?? ""), credit: "", align: "center" } }];
-        return [n];
-      });
     }
   }
 
   // 4. [image] placeholders take images in order (or by number), moved from where they were.
+  const placed = new Set<JSONContent>();
   const markerAt = nodes.map((n, i) => (isMarker(n) ? i : -1)).filter((i) => i >= 0);
   if (markerAt.length) {
-    const figures = nodes.filter((n) => n.type === "figure");
-    const used = new Set<JSONContent>();
-    const assign = new Map<number, JSONContent>();
+    const inBody = new Set(nodes.filter((n) => n.type === "figure"));
+    // null: the placeholder's image is the cover, already at the top of the page.
+    const assign = new Map<number, JSONContent | null>();
+    // Numbered placeholders first, so an "[image]" line above "[image 1]" doesn't take its picture.
     for (const i of markerAt) {
-      const num = isMarker(nodes[i])?.[1];
-      let pick = num ? figures[Number(num) - 1] : undefined;
-      if (pick && used.has(pick)) pick = undefined;
-      pick ??= figures.find((f) => !used.has(f));
-      if (pick) {
-        used.add(pick);
-        assign.set(i, pick);
+      const pick = numbered[Number(isMarker(nodes[i])?.[1] ?? 0) - 1];
+      if (!pick || placed.has(pick)) continue; // no such image, or asked for twice: treated as a plain [image]
+      if (!inBody.has(pick)) {
+        assign.set(i, null);
+        continue;
       }
+      placed.add(pick);
+      assign.set(i, pick);
+    }
+    const rest = [...inBody].filter((f) => !placed.has(f));
+    for (const i of markerAt) {
+      if (assign.has(i)) continue;
+      const pick = rest.shift();
+      if (!pick) break;
+      placed.add(pick);
+      assign.set(i, pick);
     }
     nodes = nodes.flatMap((n, i) => {
-      if (assign.has(i)) return [assign.get(i)!];
-      if (isMarker(n) || used.has(n)) return [];
+      const pick = assign.get(i);
+      if (pick) return [pick];
+      if (isMarker(n) || placed.has(n)) return [];
       return [n];
     });
   }
 
-  // 5. Images bunched at the start or end are spread through the text.
+  // 5. Images bunched at the start or end are spread through the text. Images an [image] line put
+  //    there stay where the author asked for them.
   if (plan.spreadImages) {
+    const isLoose = (n: JSONContent) => n.type === "figure" && !placed.has(n);
     let first = 0;
-    while (first < nodes.length && nodes[first].type === "figure") first++;
+    while (first < nodes.length && isLoose(nodes[first])) first++;
     let last = nodes.length;
-    while (last > first && nodes[last - 1].type === "figure") last--;
+    while (last > first && isLoose(nodes[last - 1])) last--;
     const loose = [...nodes.slice(0, first), ...nodes.slice(last)];
-    if (loose.length) {
-      nodes = nodes.slice(first, last);
-      const slots = textSlots(nodes);
-      // Not more stops than every other paragraph; extra images double up as galleries.
-      const stops = Math.max(1, Math.min(loose.length, Math.floor(slots.length / 2) || 1));
-      const at = spreadSlots(nodes, stops);
-      if (!at.length) {
-        nodes.push(...loose);
-      } else {
-        const groups: JSONContent[][] = at.map(() => []);
-        loose.forEach((f, k) => groups[Math.min(at.length - 1, Math.floor((k * at.length) / loose.length))].push(f));
-        for (let g = at.length - 1; g >= 0; g--) nodes.splice(at[g], 0, ...groups[g]);
-      }
+    const middle = nodes.slice(first, last);
+    // Not more stops than every other paragraph; extra images double up as galleries.
+    const stops = Math.max(1, Math.min(loose.length, Math.floor(textSlots(middle).length / 2) || 1));
+    const at = loose.length ? spreadSlots(middle, stops) : [];
+    // With no gap between two paragraphs to use, the images stay where they were.
+    if (at.length) {
+      const groups: JSONContent[][] = at.map(() => []);
+      loose.forEach((f, k) => groups[Math.min(at.length - 1, Math.floor((k * at.length) / loose.length))].push(f));
+      for (let g = at.length - 1; g >= 0; g--) middle.splice(at[g], 0, ...groups[g]);
+      nodes = middle;
     }
   }
 
-  // 6. Images that sit next to each other become a gallery (unless each has its own caption).
+  // 6. Images that sit next to each other become a gallery (unless each has its own caption). A gallery
+  //    has one caption and no credits, so a run with a credit in it stays as single images.
   if (plan.galleries) {
     const out: JSONContent[] = [];
     for (let i = 0; i < nodes.length; ) {
@@ -571,7 +612,7 @@ export function arrange(doc: JSONContent, plan: LayoutPlan): { doc: JSONContent;
       while (j < nodes.length && nodes[j].type === "figure") j++;
       const run = nodes.slice(i, j).map((n) => n.attrs as FigureAttrs);
       const captioned = run.filter((f) => f.caption.trim()).length;
-      if (run.length >= 2 && captioned <= 1) {
+      if (run.length >= 2 && captioned <= 1 && !run.some((f) => f.credit.trim())) {
         // Rows of three, but four images make two pairs rather than three and one.
         for (let k = 0; k < run.length; ) {
           const left = run.length - k;
@@ -617,7 +658,10 @@ export function arrange(doc: JSONContent, plan: LayoutPlan): { doc: JSONContent;
     const source = nodes.findIndex((n) => n.type === "paragraph" && norm(blockText(n)).includes(norm(quote)));
     const calm = (s: number) =>
       !isImage(nodes[s - 1]) && !isImage(nodes[s]) && !isImage(nodes[s - 2]) && nodes[s - 2]?.type !== "heading";
-    const slots = textSlots(nodes).filter((s) => calm(s) && (source < 0 || s < source - 1 || s > source + 1));
+    const all = textSlots(nodes);
+    const apart = all.filter((s) => calm(s) && (source < 0 || s < source - 1 || s > source + 1));
+    // A short piece may have no such place; the author picked this quote, so it still goes in.
+    const slots = apart.length ? apart : all;
     if (slots.length) {
       const words = wordsBefore(nodes);
       const total = words[nodes.length] || 1;
@@ -644,7 +688,8 @@ export function arrange(doc: JSONContent, plan: LayoutPlan): { doc: JSONContent;
 /** Inline Markdown-ish marks: **bold**, *italic* / _italic_, [text](https://…). */
 function parseInline(text: string): JSONContent[] {
   const out: JSONContent[] = [];
-  const re = /\*\*([^*]+)\*\*|(?<![\w*])\*([^*\s][^*]*?)\*(?![\w*])|(?<![\w])_([^_\s][^_]*?)_(?![\w])|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g;
+  // Link addresses may hold one level of brackets ("…/Mercury_(planet)") without losing the ")".
+  const re = /\*\*([^*]+)\*\*|(?<![\w*])\*([^*\s][^*]*?)\*(?![\w*])|(?<![\w])_([^_\s][^_]*?)_(?![\w])|\[([^\]]+)\]\((https?:\/\/(?:[^\s()]|\([^\s()]*\))+)\)/g;
   let last = 0;
   for (const m of text.matchAll(re)) {
     if (m.index > last) out.push({ type: "text", text: text.slice(last, m.index) });
@@ -670,57 +715,107 @@ function paragraph(lines: string[]): JSONContent {
   return { type: "paragraph", content: linesToInline(lines) };
 }
 
+const RULE_RE = /^(-{3,}|\*{3,}|_{3,}|\* \* \*)$/;
+const HEADING_RE = /^(#{1,4})\s+(.+)$/;
+const QUOTE_RE = /^>\s?/;
+const BULLET_RE = /^[-*•]\s+/;
+const NUMBER_RE = /^(\d+)[.)]\s+/;
+
+function lineKind(line: string): "quote" | "bullet" | "number" | null {
+  if (QUOTE_RE.test(line)) return "quote";
+  if (BULLET_RE.test(line) && !RULE_RE.test(line)) return "bullet";
+  if (NUMBER_RE.test(line)) return "number";
+  return null;
+}
+
+/**
+ * Lines that make a numbered list: the numbers count up by one, so the list
+ * shows exactly the numbers the author typed. A single line only when it is
+ * "1.", so a line like "1984. That was the year." keeps its number as text.
+ */
+function isNumberedList(lines: string[]): boolean {
+  const numbers = lines.map((l) => Number(l.match(NUMBER_RE)?.[1] ?? NaN));
+  if (numbers.some((n) => !Number.isSafeInteger(n))) return false;
+  if (lines.length === 1) return numbers[0] === 1;
+  return numbers.every((n, i) => n === numbers[0] + i);
+}
+
+/** Text without blank lines is read line by line, but runs of quote or list lines stay together. */
+function lineChunks(text: string): string[] {
+  const chunks: string[] = [];
+  let previous = null as { kind: NonNullable<ReturnType<typeof lineKind>>; line: string } | null;
+  for (const line of text.split("\n")) {
+    const kind = lineKind(line.trim());
+    // Numbered lines join only when they count on from the line before ("1984." then "2001." don't).
+    const joins = kind && kind === previous?.kind && (kind !== "number" || isNumberedList([previous.line, line.trim()]));
+    if (joins) chunks[chunks.length - 1] += `\n${line}`;
+    else chunks.push(line);
+    previous = kind ? { kind, line: line.trim() } : null;
+  }
+  return chunks;
+}
+
+function headingFrom(match: RegExpMatchArray): JSONContent {
+  // The page title is set separately, so `#` and `##` both make a section heading.
+  return { type: "heading", attrs: { level: Math.min(4, Math.max(2, match[1].length)) }, content: parseInline(match[2].replace(/\s+#+$/, "")) };
+}
+
 /**
  * Turns pasted plain text into a document. Blank lines separate paragraphs;
  * single line breaks are kept as line breaks. Understands a little Markdown:
  * `#`/`##` headings, `>` quotes, `-`/`1.` lists, `---` dividers and
  * `[image]` placeholder lines. Text without any blank lines is read one
- * paragraph per line.
+ * paragraph per line (list and quote lines stay together). Nothing is
+ * reworded: a numbered list is only made when it would show the same numbers.
  */
 export function textToDoc(input: string): JSONContent {
   const text = input.replace(/\r\n?/g, "\n").replace(/ /g, " ").trim();
   if (!text) return { type: "doc", content: [{ type: "paragraph" }] };
   const hasBlankLines = /\n[ \t]*\n/.test(text);
-  const chunks = hasBlankLines ? text.split(/\n[ \t]*\n+/) : text.split("\n");
+  const chunks = hasBlankLines ? text.split(/\n[ \t]*\n+/) : lineChunks(text);
   const content: JSONContent[] = [];
 
   for (const chunk of chunks) {
     const lines = chunk.split("\n").map((l) => l.trim()).filter(Boolean);
     if (!lines.length) continue;
-    const first = lines[0];
 
-    if (lines.length === 1 && /^(-{3,}|\*{3,}|_{3,}|\* \* \*)$/.test(first)) {
+    if (lines.length === 1 && RULE_RE.test(lines[0])) {
       content.push({ type: "horizontalRule" });
       continue;
     }
-    const heading = first.match(/^(#{1,4})\s+(.+)$/);
-    if (heading && lines.length === 1) {
-      // The page title is set separately, so `#` and `##` both make a section heading.
-      content.push({ type: "heading", attrs: { level: Math.min(4, Math.max(2, heading[1].length)) }, content: parseInline(heading[2].replace(/\s+#+$/, "")) });
+    if (lines.every((l) => QUOTE_RE.test(l))) {
+      content.push({ type: "blockquote", content: [paragraph(lines.map((l) => l.replace(QUOTE_RE, "")))] });
       continue;
     }
-    if (lines.every((l) => /^>\s?/.test(l))) {
-      content.push({ type: "blockquote", content: [paragraph(lines.map((l) => l.replace(/^>\s?/, "")))] });
+    if (lines.every((l) => lineKind(l) === "bullet")) {
+      content.push({ type: "bulletList", content: lines.map((l) => ({ type: "listItem", content: [paragraph([l.replace(BULLET_RE, "")])] })) });
       continue;
     }
-    if (lines.every((l) => /^[-*•]\s+/.test(l))) {
-      content.push({ type: "bulletList", content: lines.map((l) => ({ type: "listItem", content: [paragraph([l.replace(/^[-*•]\s+/, "")])] })) });
+    if (isNumberedList(lines)) {
+      content.push({
+        type: "orderedList",
+        attrs: { start: Number(lines[0].match(NUMBER_RE)![1]) },
+        content: lines.map((l) => ({ type: "listItem", content: [paragraph([l.replace(NUMBER_RE, "")])] })),
+      });
       continue;
     }
-    if (lines.every((l) => /^\d+[.)]\s+/.test(l))) {
-      content.push({ type: "orderedList", attrs: { start: 1 }, content: lines.map((l) => ({ type: "listItem", content: [paragraph([l.replace(/^\d+[.)]\s+/, "")])] })) });
-      continue;
-    }
-    // Placeholder lines stand on their own, even inside a block of text.
+    // Subheading and placeholder lines stand on their own, even inside a block of text.
     let buffer: string[] = [];
+    const flush = () => {
+      if (buffer.length) content.push(paragraph(buffer));
+      buffer = [];
+    };
     for (const line of lines) {
-      if (MARKER_RE.test(line)) {
-        if (buffer.length) content.push(paragraph(buffer));
-        buffer = [];
+      const heading = line.match(HEADING_RE);
+      if (heading) {
+        flush();
+        content.push(headingFrom(heading));
+      } else if (MARKER_RE.test(line)) {
+        flush();
         content.push({ type: "paragraph", content: [{ type: "text", text: line }] });
       } else buffer.push(line);
     }
-    if (buffer.length) content.push(paragraph(buffer));
+    flush();
   }
   return { type: "doc", content: content.length ? content : [{ type: "paragraph" }] };
 }

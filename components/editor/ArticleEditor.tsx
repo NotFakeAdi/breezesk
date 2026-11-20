@@ -381,8 +381,15 @@ export function ArticleEditor({ article, taxonomy: initialTaxonomy, media: initi
 
   function applyLayout(result: AutoLayoutResult) {
     if (!editor || editor.isDestroyed) return;
-    // One transaction, so a single Undo restores the text as it was.
-    editor.chain().setContent(result.doc, { emitUpdate: true }).run();
+    // One transaction, so a single Undo restores the text as it was. The
+    // document is checked first: without errorOnInvalidContent, TipTap would
+    // quietly swap an invalid document for an empty one and wipe the article.
+    try {
+      editor.chain().setContent(result.doc, { emitUpdate: true, errorOnInvalidContent: true }).run();
+    } catch {
+      toast.show("Auto layout couldn't apply that layout, so nothing was changed.", "error");
+      return;
+    }
     if (Object.keys(result.meta).length) updateMeta(result.meta);
     if (result.media.length)
       setMedia((m) => {

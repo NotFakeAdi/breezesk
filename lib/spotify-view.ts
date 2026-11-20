@@ -4,19 +4,19 @@
  * Pure and client-safe: no fetching, no tokens, no "server-only".
  */
 
-/** Same-origin, CDN-cached (~15s) endpoint served by app/api/spotify/now-playing. */
+/** Same-origin, CDN-cached (~3s) endpoint served by app/api/spotify/now-playing. */
 export const NOW_PLAYING_ENDPOINT = "/api/spotify/now-playing";
 /** Starts the owner-only OAuth flow (a full navigation, never a fetch). */
 export const SPOTIFY_CONNECT_PATH = "/api/spotify/connect";
 export const SPOTIFY_DASHBOARD_URL = "https://developer.spotify.com/dashboard";
 export const SPOTIFY_GREEN = "#1DB954";
 
-/** Regular refresh while the tab is visible. */
-export const POLL_MS = 30_000;
-/** Shortest gap between requests when a track is about to end (the response can be up to ~15s stale). */
-export const MIN_REFETCH_MS = 5_000;
+/** Regular refresh while the tab is visible (the CDN copy is at most ~3s old). */
+export const POLL_MS = 5_000;
+/** Shortest gap between requests, e.g. when a track is about to end or the tab comes back into view. */
+export const MIN_REFETCH_MS = 2_000;
 /** How long after a track's local end the next request goes out. */
-export const END_GRACE_MS = 1_500;
+export const END_GRACE_MS = 1_000;
 
 export type NowPlayingTrack = {
   isPlaying: boolean;
@@ -127,8 +127,8 @@ export function progressRatio(progressMs: number, durationMs: number): number {
 }
 
 /**
- * When to ask again: every 30s, or shortly after the playing track ends
- * (never sooner than 5s apart, so a stale cached response cannot cause a burst).
+ * When to ask again: every 5s, or just after the playing track ends if that
+ * comes sooner (never sooner than 2s apart, so a stale cached response cannot cause a burst).
  */
 export function nextFetchDelay(track: NowPlayingTrack | null | undefined, elapsedMs = 0): number {
   if (!track?.isPlaying || !(track.durationMs > 0)) return POLL_MS;
@@ -211,7 +211,7 @@ export type SpotifyNoticeKey = (typeof SPOTIFY_NOTICE_KEYS)[number];
 export type SpotifyNotice = { key: SpotifyNoticeKey; tone: "success" | "info" | "error" | "warning"; message: string };
 
 const NOTICES: Record<SpotifyNoticeKey, Omit<SpotifyNotice, "key">> = {
-  connected: { tone: "success", message: "Spotify is connected. The site starts showing what you play within a minute." },
+  connected: { tone: "success", message: "Spotify is connected. The site starts showing what you play within a few seconds." },
   cancelled: { tone: "info", message: "You cancelled the Spotify connection. Nothing was changed." },
   error: {
     tone: "error",

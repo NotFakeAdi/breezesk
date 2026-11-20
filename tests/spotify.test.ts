@@ -369,6 +369,35 @@ describe("getNowPlaying", () => {
     for (const secret of [CLIENT_SECRET, "test-refresh-token", "access-1"]) expect(body).not.toContain(secret);
   });
 
+  it("shares one request between callers and answers from memory for a moment", async () => {
+    configure();
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.startsWith("https://accounts.spotify.com")) return json({ access_token: "access-1", expires_in: 3600 });
+      if (url.includes("currently-playing")) return json(CURRENTLY_PLAYING_TRACK);
+      throw new Error(`unexpected ${url}`);
+    });
+    let now = 1_800_000_000_000;
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    const nowPlaying = await load();
+
+    // Two visitors at once: one token request, one API call.
+    const [first, twin] = await Promise.all([nowPlaying(), nowPlaying()]);
+    expect(twin).toEqual(first);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    // A second later: from memory, with the playing track's progress moved on.
+    now += 1_000;
+    const later = await nowPlaying();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(later.track?.progressMs).toBe((first.track?.progressMs ?? 0) + 1_000);
+
+    // Past the memory window: asks Spotify again (the access token is still cached).
+    now += 2_000;
+    await nowPlaying();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
   it("marks Spotify disconnected when the refresh token is revoked", async () => {
     configure();
     fetchMock.mockImplementation(async () => json({ error: "invalid_grant", error_description: "Refresh token revoked" }, 400));

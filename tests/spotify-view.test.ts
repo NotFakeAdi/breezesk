@@ -97,17 +97,20 @@ describe("progressRatio", () => {
 });
 
 describe("nextFetchDelay", () => {
-  it("polls every 30s when nothing is about to change", () => {
+  it("polls every 5s when nothing is about to change", () => {
+    expect(POLL_MS).toBe(5_000);
     expect(nextFetchDelay(null)).toBe(POLL_MS);
     expect(nextFetchDelay(track({ isPlaying: false }))).toBe(POLL_MS);
     expect(nextFetchDelay(track({ progressMs: 0 }))).toBe(POLL_MS);
+    // 10s left is further away than the regular poll.
+    expect(nextFetchDelay(track({ progressMs: 320_000 }))).toBe(POLL_MS);
   });
 
-  it("asks again shortly after the playing track ends", () => {
-    // 10s left → 11.5s.
-    expect(nextFetchDelay(track({ progressMs: 320_000 }))).toBe(11_500);
-    // 10s left at fetch time, 4s since → 7.5s.
-    expect(nextFetchDelay(track({ progressMs: 320_000 }), 4_000)).toBe(7_500);
+  it("asks again just after the playing track ends when that comes sooner", () => {
+    // 3s left → 4s.
+    expect(nextFetchDelay(track({ progressMs: 327_000 }))).toBe(4_000);
+    // 3s left at fetch time, 0.5s since → 3.5s.
+    expect(nextFetchDelay(track({ progressMs: 327_000 }), 500)).toBe(3_500);
   });
 
   it("never asks sooner than the minimum gap, even for a stale response", () => {

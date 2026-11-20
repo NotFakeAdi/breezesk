@@ -109,15 +109,29 @@ async function readStored(): Promise<Map<string, string>> {
   return new Map(rows.map((r) => [r.key, r.value]));
 }
 
+/**
+ * The stored refresh token is re-read at most once a minute per instance, so
+ * the public widget's frequent polls do not keep the database awake.
+ * "Not connected" is re-checked sooner, so a fresh Connect shows up quickly.
+ * Connect, Disconnect, rotation and revocation reset it on the instance that
+ * handled them; other instances catch up within the TTL.
+ */
+const TOKEN_SOURCE_TTL_MS = 60_000;
+const NO_TOKEN_TTL_MS = 10_000;
+let cachedSource: { value: RefreshSource | null; until: number } | null = null;
+
 async function refreshTokenSource(): Promise<RefreshSource | null> {
   const fromEnv = process.env.SPOTIFY_REFRESH_TOKEN?.trim();
   if (fromEnv) return { token: fromEnv, from: "env" };
+  if (cachedSource && cachedSource.until > Date.now()) return cachedSource.value;
   const [row] = await db()
     .select({ value: schema.appSecrets.value })
     .from(schema.appSecrets)
     .where(eq(schema.appSecrets.key, SPOTIFY_REFRESH_TOKEN_KEY))
     .limit(1);
-  return row?.value ? { token: row.value, from: "database" } : null;
+  const value: RefreshSource | null = row?.value ? { token: row.value, from: "database" } : null;
+  cachedSource = { value, until: Date.now() + (value ? TOKEN_SOURCE_TTL_MS : NO_TOKEN_TTL_MS) };
+  return value;
 }
 
 function parseAccount(raw: string | undefined): SpotifyAccount | null {
@@ -215,6 +229,8 @@ async function accessTokenFor(source: RefreshSource): Promise<string> {
         .set({ value: token.refreshToken })
         .where(and(eq(schema.appSecrets.key, SPOTIFY_REFRESH_TOKEN_KEY), eq(schema.appSecrets.value, source.token)));
       refreshToken = token.refreshToken;
+      // Re-read on the next call rather than keep offering the old token.
+      cachedSource = null;
     }
     cachedAccess = { refreshToken, accessToken: token.accessToken, expiresAt: Date.now() + token.expiresIn * 1000 };
     return token.accessToken;
@@ -232,6 +248,7 @@ async function accessTokenFor(source: RefreshSource): Promise<string> {
 async function forgetRevoked(source: RefreshSource): Promise<void> {
   revokedToken = source.token;
   cachedAccess = null;
+  cachedSource = null;
   if (source.from !== "database") return; // SPOTIFY_REFRESH_TOKEN must be replaced by hand.
   try {
     await db().transaction(async (tx) => {
@@ -261,12 +278,49 @@ function warn(message: string, err?: unknown) {
 // ---------------------------------------------------------------------------
 
 /**
+ * Each instance answers from memory for this long (and shares one in-flight
+ * request), so a burst of visitors costs a single Spotify call.
+ */
+const RESULT_TTL_MS = 2_500;
+let recentResult: { value: NowPlaying; at: number } | null = null;
+let pendingResult: Promise<NowPlaying> | null = null;
+
+/** A remembered result `elapsedMs` later: a playing track's progress moves on with the clock. */
+function aged(result: NowPlaying, elapsedMs: number): NowPlaying {
+  const track = result.track;
+  if (!track?.isPlaying || elapsedMs <= 0) return result;
+  const progressMs = track.progressMs + elapsedMs;
+  return { ...result, track: { ...track, progressMs: track.durationMs > 0 ? Math.min(track.durationMs, progressMs) : progressMs } };
+}
+
+function forgetResult() {
+  recentResult = null;
+  pendingResult = null;
+}
+
+/**
  * What the owner is listening to now, or the last thing they played.
  * Never throws: on any failure the track is null (and a short warning is logged).
  */
 export async function getNowPlaying(): Promise<NowPlaying> {
   if (!spotifyConfigured()) return { configured: false, connected: false, track: null };
 
+  const now = Date.now();
+  if (recentResult && now - recentResult.at < RESULT_TTL_MS) return aged(recentResult.value, now - recentResult.at);
+  if (pendingResult) return pendingResult;
+
+  const promise = fetchNowPlaying();
+  pendingResult = promise;
+  try {
+    const value = await promise;
+    if (pendingResult === promise) recentResult = { value, at: Date.now() };
+    return value;
+  } finally {
+    if (pendingResult === promise) pendingResult = null;
+  }
+}
+
+async function fetchNowPlaying(): Promise<NowPlaying> {
   let source: RefreshSource | null;
   try {
     source = await refreshTokenSource();
@@ -361,6 +415,8 @@ export async function exchangeCode(code: string): Promise<SpotifyAccount> {
     expiresAt: Date.now() + token.expiresIn * 1000,
   };
   revokedToken = null;
+  cachedSource = { value: { token: token.refreshToken, from: "database" }, until: Date.now() + TOKEN_SOURCE_TTL_MS };
+  forgetResult();
   return account;
 }
 
@@ -371,9 +427,15 @@ export async function exchangeCode(code: string): Promise<SpotifyAccount> {
 export async function disconnectSpotify(): Promise<void> {
   cachedAccess = null;
   pendingRefresh = null;
+  cachedSource = null;
+  forgetResult();
   await db()
     .delete(schema.appSecrets)
     .where(inArray(schema.appSecrets.key, [SPOTIFY_REFRESH_TOKEN_KEY, SPOTIFY_ACCOUNT_KEY]));
+  // Again, in case a poll re-read the token while the delete was in flight.
+  cachedAccess = null;
+  cachedSource = null;
+  forgetResult();
 }
 
 // ---------------------------------------------------------------------------

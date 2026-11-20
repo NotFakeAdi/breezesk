@@ -38,8 +38,8 @@ type Snapshot =
 const SERVER_SNAPSHOT: Snapshot = { phase: "loading", reserve: false };
 const EMPTY: Snapshot = { phase: "empty" };
 const HINT_KEY = "breezesk:spotify:has-track";
-/** Ignore absurd `Age` headers; the endpoint is cached for ~15s. */
-const MAX_AGE_MS = 60_000;
+/** Ignore absurd `Age` headers; the endpoint is cached for ~3s. */
+const MAX_AGE_MS = 15_000;
 
 let current: Snapshot | null = null;
 const listeners = new Set<() => void>();
@@ -102,7 +102,12 @@ function startPolling(): () => void {
     lastRequest = Date.now();
     let failed = false;
     try {
-      const res = await fetch(NOW_PLAYING_ENDPOINT, { signal: request.signal, headers: { accept: "application/json" } });
+      // no-store: skip the browser's HTTP cache (the CDN's 3s copy still absorbs the load).
+      const res = await fetch(NOW_PLAYING_ENDPOINT, {
+        signal: request.signal,
+        cache: "no-store",
+        headers: { accept: "application/json" },
+      });
       if (!res.ok) throw new Error(`Now playing: HTTP ${res.status}`);
       const data = toNowPlaying(await res.json());
       if (disposed) return;

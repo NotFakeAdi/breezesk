@@ -84,7 +84,7 @@ async function Preview({ params }: { params: PageProps<"/preview/[id]">["params"
           </Link>
         </div>
       </div>
-      <ArticleView article={detail} related={[]} showProgress={appearance.showReadingProgress} siteName={general.siteName} />
+      <ArticleView article={detail} related={[]} showProgress={appearance.showReadingProgress} siteName={general.siteName} showBack={false} />
     </>
   );
 }

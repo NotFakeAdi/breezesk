@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { RichContent } from "@/components/content/RichContent";
+import { Eyebrow } from "@/components/site/Eyebrow";
 import { Faq } from "@/components/site/Faq";
 import { collectMediaIds } from "@/lib/content/sanitize";
 import { getMediaByIds } from "@/lib/media/service";
@@ -34,8 +35,8 @@ export default async function AboutPage() {
 
   return (
     <article className="pb-8">
-      <header className="container-page pt-10 md:pt-16">
-        <p className="label text-muted">About</p>
+      <header className="container-page pt-7 md:pt-12">
+        <Eyebrow>About</Eyebrow>
         <div className="mt-4 grid gap-10 md:grid-cols-12">
           <div className={portrait ? "md:col-span-8" : "md:col-span-12"}>
             <h1 className="headline text-[3rem] leading-[0.95] sm:text-7xl lg:text-[6.5rem]">{about.title}</h1>

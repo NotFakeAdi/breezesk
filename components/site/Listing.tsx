@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { ArticleCard as Card } from "@/lib/public/queries";
 import { ArticleCard, ArticleGrid } from "./ArticleCard";
+import { Eyebrow } from "./Eyebrow";
 import { Pagination } from "./Pagination";
 
 /** Archive-style page header: label, oversized title, optional description and count. */
@@ -16,8 +17,8 @@ export function ListingHeader({
   aside?: ReactNode;
 }) {
   return (
-    <header className="container-page pt-10 md:pt-16">
-      <p className="label text-muted">{eyebrow}</p>
+    <header className="container-page pt-7 md:pt-12">
+      <Eyebrow>{eyebrow}</Eyebrow>
       <h1 className="headline mt-4 max-w-6xl text-[3rem] leading-[0.95] sm:text-7xl lg:text-[7.5rem]">{title}</h1>
       <div className="mt-8 grid gap-4 border-t border-ink pt-4 md:grid-cols-12">
         {description ? <p className="font-serif text-lg leading-relaxed text-ink-2 md:col-span-7 md:text-xl">{description}</p> : <span className="md:col-span-7" />}

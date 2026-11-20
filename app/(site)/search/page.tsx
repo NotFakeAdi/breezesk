@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ArticleCard } from "@/components/site/ArticleCard";
+import { Eyebrow } from "@/components/site/Eyebrow";
 import { Pagination, parsePage } from "@/components/site/Pagination";
 import { plural } from "@/lib/format";
 import { getCategories, getPopularTags, searchArticles } from "@/lib/public/queries";
@@ -27,11 +28,11 @@ async function SearchForm({ searchParams }: { searchParams: PageProps<"/search">
         name="q"
         type="search"
         defaultValue={query}
-        placeholder="Search articles, ideas, tickers…"
+        placeholder="Search articles…"
         autoComplete="off"
         autoFocus
         maxLength={120}
-        className="headline w-full bg-transparent text-[2rem] leading-tight placeholder:text-muted/50 focus:outline-none sm:text-5xl"
+        className="headline w-full min-w-0 text-ellipsis bg-transparent text-[2rem] leading-tight placeholder:text-muted/50 focus:outline-none sm:text-5xl"
       />
       <button type="submit" className="label shrink-0 pb-2 hover:text-accent">
         Search →
@@ -111,8 +112,8 @@ async function Results({ searchParams }: { searchParams: PageProps<"/search">["s
 
 export default function SearchPage({ searchParams }: PageProps<"/search">) {
   return (
-    <div className="container-page pt-10 md:pt-16">
-      <h1 className="label text-muted">Search</h1>
+    <div className="container-page pt-7 md:pt-12">
+      <Eyebrow as="h1">Search</Eyebrow>
       <Suspense fallback={<div className="mt-8 h-20 border-b border-ink" />}>
         <SearchForm searchParams={searchParams} />
       </Suspense>

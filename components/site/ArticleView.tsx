@@ -6,6 +6,7 @@ import { formatDate } from "@/lib/format";
 import type { ArticleCard as Card, ArticleDetail } from "@/lib/public/queries";
 import { absoluteUrl } from "@/lib/public/site";
 import { ArticleCard, SectionHeading } from "./ArticleCard";
+import { BackButton } from "./BackButton";
 import { ReadingProgress, TableOfContents } from "./client";
 import { ShareLinks } from "./ShareLinks";
 
@@ -18,11 +19,14 @@ export function ArticleView({
   related,
   showProgress,
   siteName,
+  showBack = true,
 }: {
   article: ArticleDetail;
   related: Card[];
   showProgress: boolean;
   siteName: string;
+  /** The admin preview has its own "Back to editor" bar, so it turns this off. */
+  showBack?: boolean;
 }) {
   const url = absoluteUrl(`/articles/${article.slug}`);
   const { items: toc } = headingIds(article.content);
@@ -88,8 +92,13 @@ export function ArticleView({
     <article className="pb-8">
       {showProgress ? <ReadingProgress /> : null}
 
-      <header className="container-page pt-12 text-center md:pt-20">
-        {kicker}
+      <header className="container-page pt-3 text-center md:pt-5">
+        {showBack ? (
+          <div className="text-left">
+            <BackButton />
+          </div>
+        ) : null}
+        <div className={showBack ? "mt-5 md:mt-8" : "pt-9 md:pt-12"}>{kicker}</div>
         <h1
           className={`headline mx-auto mt-6 max-w-5xl ${
             layout === "essay" ? "voice-italic text-[2.6rem] sm:text-6xl lg:text-[5rem]" : "text-[2.6rem] sm:text-6xl lg:text-[4.75rem]"

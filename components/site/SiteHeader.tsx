@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { getPrimaryNav } from "@/lib/public/site";
 import { getSiteSettings } from "@/lib/settings";
+import { HomeLink } from "./HomeLink";
 import { MobileMenu } from "./MobileMenu";
 import { NavLinks, NavLinksView } from "./NavLinks";
 
@@ -17,13 +18,12 @@ export async function SiteHeader() {
         Skip to content
       </a>
       <div className="container-page flex h-14 items-center gap-6 md:h-16">
-        <Link
-          href="/"
+        <HomeLink
           className="shrink-0 font-sans text-[1.0625rem] font-extrabold uppercase leading-none tracking-[-0.035em] md:text-[1.25rem]"
           aria-label={`${general.siteName} — home`}
         >
           {general.siteName}
-        </Link>
+        </HomeLink>
 
         <nav aria-label="Sections" className="hidden min-w-0 flex-1 justify-center lg:flex">
           <Suspense fallback={<NavLinksView links={nav} activePath={null} />}>

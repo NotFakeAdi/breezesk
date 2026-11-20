@@ -82,24 +82,37 @@ export function ArticleCard({
   const href = `/articles/${card.slug}`;
 
   if (variant === "lead") {
+    // Image left, text right. The text column runs the full height of the
+    // image — kicker at the top, headline and summary in the middle, date and
+    // a read link along the bottom — so there is no empty block beside it.
     return (
       <article className="group grid gap-6 md:grid-cols-12 md:gap-10">
-        <Link href={href} className="md:col-span-7 md:row-span-2" tabIndex={-1} aria-hidden>
-          <Cover card={card} sizes="(min-width: 768px) 58vw, 100vw" aspect="aspect-[4/3] md:aspect-[5/4]" preload={preload} />
+        {/* The column keeps a 3:2 shape at least, and stretches when the text runs taller; the picture fills it exactly. */}
+        <Link href={href} className="relative block md:col-span-7 md:aspect-[3/2] md:w-full md:self-stretch" tabIndex={-1} aria-hidden>
+          <Cover card={card} sizes="(min-width: 768px) 58vw, 100vw" aspect="aspect-[4/3] md:aspect-auto" className="md:absolute md:inset-0" preload={preload} />
         </Link>
-        <div className="flex flex-col md:col-span-5 md:border-t md:border-ink md:pt-5">
+        <div className="flex flex-col md:col-span-5 md:border-y md:border-ink md:py-5">
           <Kicker card={card} />
-          <h2 className="headline mt-4 text-[2.4rem] leading-[1.0] sm:text-5xl lg:text-[4.1rem]">
-            <Link href={href} className="decoration-1 underline-offset-[0.12em] group-hover:underline">
-              {card.title}
+          <div className="md:my-auto md:py-6">
+            <h2 className="headline mt-4 text-balance text-[2.4rem] leading-[1.0] sm:text-5xl md:mt-0 md:text-[2.6rem] lg:text-[3.4rem] xl:text-[3.9rem]">
+              <Link href={href} className="decoration-1 underline-offset-[0.12em] group-hover:underline">
+                {card.title}
+              </Link>
+            </h2>
+            {card.excerpt ? (
+              <p className="mt-5 line-clamp-4 max-w-xl font-serif text-[1.1rem] leading-relaxed text-ink-2 md:text-[1.15rem] xl:text-[1.25rem]">
+                {card.excerpt}
+              </p>
+            ) : null}
+          </div>
+          <div className="mt-6 flex items-center justify-between gap-4 border-t border-rule-soft pt-4 md:mt-0">
+            <time dateTime={card.publishedAt} className="meta">
+              {formatDate(card.publishedAt)}
+            </time>
+            <Link href={href} className="label text-ink transition-colors hover:text-accent" tabIndex={-1} aria-hidden>
+              Read the piece →
             </Link>
-          </h2>
-          {card.excerpt ? (
-            <p className="mt-5 max-w-xl font-serif text-[1.15rem] leading-relaxed text-ink-2 md:text-[1.25rem]">{card.excerpt}</p>
-          ) : null}
-          <p className="meta mt-6 md:mt-auto md:pt-8">
-            <time dateTime={card.publishedAt}>{formatDate(card.publishedAt)}</time>
-          </p>
+          </div>
         </div>
       </article>
     );

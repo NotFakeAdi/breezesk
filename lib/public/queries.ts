@@ -5,6 +5,7 @@ import { db, schema } from "@/db";
 import { publicArticleWhere } from "../articles/service";
 import { TAGS } from "../cache";
 import { collectMediaIds } from "../content/sanitize";
+import { summarise } from "../content/text";
 import type { JSONContent } from "../content/types";
 import { DEFAULT_SECTIONS, isSectionType, type HomepageSection } from "../homepage/schema";
 import { getMediaByIds, type MediaItem } from "../media/service";
@@ -125,14 +126,30 @@ export async function getLatestArticles(opts: { limit: number; offset?: number; 
 export async function getFeaturedArticle(articleId: string | null): Promise<ArticleCard | null> {
   "use cache";
   tagAll();
-  if (articleId) {
-    const [row] = await cardQuery(eq(a.id, articleId)).limit(1);
-    if (row) return (await toCards([row]))[0];
+  let row: CardRow | undefined;
+  if (articleId) [row] = await cardQuery(eq(a.id, articleId)).limit(1);
+  if (!row) [row] = await cardQuery(eq(a.featured, true)).orderBy(desc(a.publishedAt)).limit(1);
+  if (!row) [row] = await cardQuery(undefined).orderBy(desc(a.publishedAt)).limit(1);
+  if (!row) return null;
+  const [card] = await toCards([row]);
+  if (card.excerpt.trim()) return card;
+  // The featured block always carries a short description: the SEO
+  // description if there is one, otherwise the article's opening lines.
+  const [extra] = await db().select({ seo: a.seoDescription, text: a.contentText }).from(a).where(eq(a.id, card.id)).limit(1);
+  return { ...card, excerpt: extra?.seo.trim() || openingLines(extra?.text ?? "") };
+}
+
+/** Whole sentences from the start of a text, up to about `max` characters. */
+export function openingLines(text: string, max = 200): string {
+  const clean = text.replace(/\s+/g, " ").trim();
+  if (!clean) return "";
+  const sentences = clean.match(/[^.!?…]+[.!?…]+["'’”)]*\s*/g) ?? [];
+  let out = "";
+  for (const s of sentences) {
+    if ((out + s).trim().length > max) break;
+    out += s;
   }
-  const [featured] = await cardQuery(eq(a.featured, true)).orderBy(desc(a.publishedAt)).limit(1);
-  if (featured) return (await toCards([featured]))[0];
-  const [latest] = await cardQuery(undefined).orderBy(desc(a.publishedAt)).limit(1);
-  return latest ? (await toCards([latest]))[0] : null;
+  return out.trim() || summarise(clean, max);
 }
 
 export async function getArticlesByIds(ids: string[]): Promise<ArticleCard[]> {

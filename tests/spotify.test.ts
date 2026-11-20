@@ -429,3 +429,68 @@ describe("getNowPlaying", () => {
     expect(await (await load())()).toEqual({ configured: true, connected: true, track: null });
   });
 });
+
+describe("stored refresh token cache", () => {
+  const fetchMock = vi.fn<typeof fetch>();
+  /** Each SELECT of the stored token waits on the next queued answer. */
+  let reads: { resolve: (rows: { value: string }[]) => void }[] = [];
+
+  beforeEach(() => {
+    vi.resetModules();
+    fetchMock.mockReset();
+    vi.stubGlobal("fetch", fetchMock);
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    reads = [];
+    const fakeDb = {
+      select: () => ({
+        from: () => ({
+          where: () => ({
+            limit: () => new Promise<{ value: string }[]>((resolve) => reads.push({ resolve })),
+          }),
+        }),
+      }),
+      delete: () => ({ where: async () => [] }),
+    };
+    vi.doMock("@/db", async () => ({ db: () => fakeDb, schema: await vi.importActual("@/db/schema") }));
+    vi.stubEnv("SPOTIFY_CLIENT_ID", CLIENT_ID);
+    vi.stubEnv("SPOTIFY_CLIENT_SECRET", CLIENT_SECRET);
+    vi.stubEnv("SPOTIFY_REFRESH_TOKEN", "");
+  });
+
+  afterEach(() => {
+    vi.doUnmock("@/db");
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+
+  it("does not remember a token read that was in flight during Disconnect", async () => {
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.startsWith("https://accounts.spotify.com")) return json({ access_token: "access-1", expires_in: 3600 });
+      if (url.includes("currently-playing")) return json(CURRENTLY_PLAYING_TRACK);
+      throw new Error(`unexpected ${url}`);
+    });
+    let now = 1_800_000_000_000;
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    const { getNowPlaying: nowPlaying, disconnectSpotify } = await import("@/lib/spotify");
+
+    // A poll starts reading the stored token…
+    const poll = nowPlaying();
+    await vi.waitFor(() => expect(reads).toHaveLength(1));
+    // …the owner disconnects while it is in flight…
+    await disconnectSpotify();
+    // …and the read comes back with the row as it was before the delete.
+    reads[0].resolve([{ value: "old-refresh-token" }]);
+    expect((await poll).connected).toBe(true);
+
+    // The next poll asks the database again and sees the disconnect.
+    now += 5_000;
+    const next = nowPlaying();
+    await vi.waitFor(() => expect(reads).toHaveLength(2));
+    reads[1].resolve([]);
+    expect(await next).toEqual({ configured: true, connected: false, track: null });
+  });
+});

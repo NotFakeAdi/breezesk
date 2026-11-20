@@ -669,6 +669,9 @@ iframe {
   color: var(--ink);
 }
 
+/* The article body and the editor carry "prose-bsk clearfix" on the same element,
+   so the compound selector is what keeps a floated last image inside the body. */
+.prose-bsk.clearfix::after,
 .prose-bsk .clearfix::after {
   content: "";
   display: table;

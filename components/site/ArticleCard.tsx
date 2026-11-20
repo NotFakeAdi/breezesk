@@ -91,18 +91,18 @@ export function ArticleCard({
     // The text column runs the full height of the image: kicker at the top,
     // headline and summary in the middle, date and a read button at the foot.
     return (
-      <article className="group grid gap-10 md:grid-cols-12 md:gap-14">
-        {/* The column keeps a 3:2 shape at least, and stretches when the text runs taller; the picture fills it exactly. */}
-        <Link href={href} className="relative block md:col-span-7 md:aspect-[3/2] md:w-full md:self-stretch" tabIndex={-1} aria-hidden>
-          <div className="relative shadow-[10px_10px_0_0_var(--accent)] transition-[translate,box-shadow] duration-300 motion-safe:group-hover:-translate-x-1 motion-safe:group-hover:-translate-y-1 group-hover:shadow-[14px_14px_0_0_var(--accent)] md:h-full md:shadow-[18px_18px_0_0_var(--accent)] md:group-hover:shadow-[24px_24px_0_0_var(--accent)]">
-            <Cover card={card} sizes="(min-width: 768px) 58vw, 100vw" aspect="aspect-[4/3] md:aspect-auto" className="md:absolute md:inset-0" preload={preload} />
+      <article className="group grid gap-10 lg:grid-cols-12 lg:gap-14">
+        {/* Side by side from lg (narrower screens stack it, so a thin text column never stretches the image). The column keeps a 3:2 shape at least and stretches only if the text runs taller; the picture fills it exactly. */}
+        <Link href={href} className="relative block lg:col-span-7 lg:aspect-[3/2] lg:w-full lg:self-stretch" tabIndex={-1} aria-hidden>
+          <div className="relative shadow-[10px_10px_0_0_var(--accent)] transition-[translate,box-shadow] duration-300 motion-safe:group-hover:-translate-x-1 motion-safe:group-hover:-translate-y-1 group-hover:shadow-[14px_14px_0_0_var(--accent)] lg:h-full lg:shadow-[18px_18px_0_0_var(--accent)] lg:group-hover:shadow-[24px_24px_0_0_var(--accent)]">
+            <Cover card={card} sizes="(min-width: 768px) 58vw, 100vw" aspect="aspect-[3/2] lg:aspect-auto" className="lg:absolute lg:inset-0" preload={preload} />
             {label ? <span className="label absolute left-0 top-0 bg-accent px-3.5 py-2 text-paper">{label}</span> : null}
           </div>
         </Link>
-        <div className="flex flex-col md:col-span-5">
+        <div className="flex flex-col lg:col-span-5">
           <Kicker card={card} />
-          <div className="mt-5 md:my-auto md:py-8">
-            <h2 className="headline text-balance text-[2.2rem] leading-[1.0] sm:text-5xl md:text-[2.4rem] lg:text-[3.1rem] xl:text-[3.6rem]">
+          <div className="mt-5 lg:my-auto lg:py-8">
+            <h2 className="headline text-balance text-[2.2rem] leading-[1.0] sm:text-5xl lg:text-[2.6rem] xl:text-[3.1rem] 2xl:text-[3.6rem]">
               <Link href={href} className="decoration-1 underline-offset-[0.12em] group-hover:underline">
                 {card.title}
               </Link>
@@ -113,7 +113,7 @@ export function ArticleCard({
               </p>
             ) : null}
           </div>
-          <div className="mt-8 flex flex-wrap items-center justify-between gap-4 md:mt-0">
+          <div className="mt-8 flex flex-wrap items-center justify-between gap-4 lg:mt-0">
             <time dateTime={card.publishedAt} className="meta">
               {formatDate(card.publishedAt)}
             </time>

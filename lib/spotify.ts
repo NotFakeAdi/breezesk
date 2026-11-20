@@ -119,18 +119,33 @@ async function readStored(): Promise<Map<string, string>> {
 const TOKEN_SOURCE_TTL_MS = 60_000;
 const NO_TOKEN_TTL_MS = 10_000;
 let cachedSource: { value: RefreshSource | null; until: number } | null = null;
+/**
+ * Counts changes to the stored token made by this instance. A read that was
+ * already in flight when one happened may have seen the old row, so its
+ * answer is used once but not remembered (otherwise a Disconnect could keep
+ * showing the old account for a minute, or a Connect look disconnected).
+ */
+let sourceGeneration = 0;
+
+function setCachedSource(next: { value: RefreshSource | null; until: number } | null) {
+  sourceGeneration += 1;
+  cachedSource = next;
+}
 
 async function refreshTokenSource(): Promise<RefreshSource | null> {
   const fromEnv = process.env.SPOTIFY_REFRESH_TOKEN?.trim();
   if (fromEnv) return { token: fromEnv, from: "env" };
   if (cachedSource && cachedSource.until > Date.now()) return cachedSource.value;
+  const generation = sourceGeneration;
   const [row] = await db()
     .select({ value: schema.appSecrets.value })
     .from(schema.appSecrets)
     .where(eq(schema.appSecrets.key, SPOTIFY_REFRESH_TOKEN_KEY))
     .limit(1);
   const value: RefreshSource | null = row?.value ? { token: row.value, from: "database" } : null;
-  cachedSource = { value, until: Date.now() + (value ? TOKEN_SOURCE_TTL_MS : NO_TOKEN_TTL_MS) };
+  if (generation === sourceGeneration) {
+    cachedSource = { value, until: Date.now() + (value ? TOKEN_SOURCE_TTL_MS : NO_TOKEN_TTL_MS) };
+  }
   return value;
 }
 
@@ -230,7 +245,7 @@ async function accessTokenFor(source: RefreshSource): Promise<string> {
         .where(and(eq(schema.appSecrets.key, SPOTIFY_REFRESH_TOKEN_KEY), eq(schema.appSecrets.value, source.token)));
       refreshToken = token.refreshToken;
       // Re-read on the next call rather than keep offering the old token.
-      cachedSource = null;
+      setCachedSource(null);
     }
     cachedAccess = { refreshToken, accessToken: token.accessToken, expiresAt: Date.now() + token.expiresIn * 1000 };
     return token.accessToken;
@@ -248,7 +263,7 @@ async function accessTokenFor(source: RefreshSource): Promise<string> {
 async function forgetRevoked(source: RefreshSource): Promise<void> {
   revokedToken = source.token;
   cachedAccess = null;
-  cachedSource = null;
+  setCachedSource(null);
   if (source.from !== "database") return; // SPOTIFY_REFRESH_TOKEN must be replaced by hand.
   try {
     await db().transaction(async (tx) => {
@@ -415,7 +430,7 @@ export async function exchangeCode(code: string): Promise<SpotifyAccount> {
     expiresAt: Date.now() + token.expiresIn * 1000,
   };
   revokedToken = null;
-  cachedSource = { value: { token: token.refreshToken, from: "database" }, until: Date.now() + TOKEN_SOURCE_TTL_MS };
+  setCachedSource({ value: { token: token.refreshToken, from: "database" }, until: Date.now() + TOKEN_SOURCE_TTL_MS });
   forgetResult();
   return account;
 }
@@ -427,14 +442,14 @@ export async function exchangeCode(code: string): Promise<SpotifyAccount> {
 export async function disconnectSpotify(): Promise<void> {
   cachedAccess = null;
   pendingRefresh = null;
-  cachedSource = null;
+  setCachedSource(null);
   forgetResult();
   await db()
     .delete(schema.appSecrets)
     .where(inArray(schema.appSecrets.key, [SPOTIFY_REFRESH_TOKEN_KEY, SPOTIFY_ACCOUNT_KEY]));
   // Again, in case a poll re-read the token while the delete was in flight.
   cachedAccess = null;
-  cachedSource = null;
+  setCachedSource(null);
   forgetResult();
 }
 

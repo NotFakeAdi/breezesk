@@ -139,17 +139,57 @@ export async function getFeaturedArticle(articleId: string | null): Promise<Arti
   return { ...card, excerpt: extra?.seo.trim() || openingLines(extra?.text ?? "") };
 }
 
+/**
+ * Where a sentence can end: a stop (plus any closing quotes or brackets)
+ * followed by a space or the end of the line. Needing the space keeps
+ * numbers and web addresses whole ("rose 3.5%", "breezesk.com").
+ */
+const SENTENCE_END = /[.!?…]+["'’”)\]]*(?= |$)/g;
+/** A full stop after an initial ("U.S.", "J. K.") or a short form like "Mr." or "e.g." rarely ends a sentence. */
+const SHORT_FORM = /(?:^|[\s.(])(?:\p{L}|Mr|Mrs|Ms|Dr|Prof|St|Sr|Jr|vs|approx|Inc|Ltd|Corp)\.$/iu;
+
+/** Offsets just past each sentence end in a single line of text. */
+function sentenceEnds(line: string): number[] {
+  const ends: number[] = [];
+  for (const match of line.matchAll(SENTENCE_END)) {
+    const end = match.index + match[0].length;
+    // "e.g. a chart", "wait… what": a lower-case word next means the sentence goes on.
+    if (/^\p{Ll}/u.test(line.slice(end).trimStart())) continue;
+    if (match[0] === "." && SHORT_FORM.test(line.slice(0, end))) continue;
+    ends.push(end);
+  }
+  return ends;
+}
+
 /** Whole sentences from the start of a text, up to about `max` characters. */
 export function openingLines(text: string, max = 200): string {
-  const clean = text.replace(/\s+/g, " ").trim();
-  if (!clean) return "";
-  const sentences = clean.match(/[^.!?…]+[.!?…]+["'’”)]*\s*/g) ?? [];
+  // contentText keeps each block (paragraph, heading, caption) on its own line;
+  // reading line by line stops a heading from running into the first sentence.
+  const lines = text
+    .split("\n")
+    .map((line) => line.replace(/\s+/g, " ").trim())
+    .filter(Boolean);
   let out = "";
-  for (const s of sentences) {
-    if ((out + s).trim().length > max) break;
-    out += s;
+  for (const line of lines) {
+    const ends = sentenceEnds(line);
+    // A heading or caption before the first paragraph is skipped; once there
+    // is text, a line without a whole sentence (the next heading) ends it.
+    if (!ends.length) {
+      if (out) break;
+      continue;
+    }
+    let from = 0;
+    for (const end of ends) {
+      const next = `${out} ${line.slice(from, end).trim()}`.trim();
+      // The first sentence alone is too long: cut that paragraph instead.
+      if (next.length > max) return out || summarise(line, max);
+      out = next;
+      from = end;
+    }
+    // The paragraph trails off without a stop: end with its last whole sentence.
+    if (from < line.length) break;
   }
-  return out.trim() || summarise(clean, max);
+  return out || summarise(text, max);
 }
 
 export async function getArticlesByIds(ids: string[]): Promise<ArticleCard[]> {

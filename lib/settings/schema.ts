@@ -146,6 +146,8 @@ export const socialSchema = z.object({
     .trim()
     .regex(/^(\d{17,20})?$/, "Use your numeric Discord user ID")
     .default("514455600508436491"),
+  /** Show the Spotify "now playing" widget (hero + footer). It still hides itself until Spotify is connected. */
+  showSpotify: z.boolean().default(true),
 });
 
 export const aboutSchema = z.object({

@@ -6,9 +6,10 @@ import { SOCIAL_LABELS } from "@/lib/settings/schema";
 import { CopyEmail } from "./CopyEmail";
 import { DiscordPresence } from "./DiscordPresence";
 import { emailAddress, orderSocialLinks, SocialIcon } from "./SocialIcon";
+import { SpotifyNowPlaying } from "./SpotifyNowPlaying";
 import { TwoTone } from "./TwoTone";
 
-/** Ink-black colophon: tagline, contact and socials, live Discord presence, wordmark and disclaimer. */
+/** Ink-black colophon: tagline, contact and socials, live Discord presence and Spotify, wordmark and disclaimer. */
 export async function SiteFooter() {
   "use cache";
   cacheLife("editorial");
@@ -72,9 +73,13 @@ export async function SiteFooter() {
           </section>
         ) : null}
 
-        <div className={`md:col-span-5 lg:col-span-3 ${hasContact ? "" : "lg:col-start-10"}`}>
-          {social.discordId ? <DiscordPresence userId={social.discordId} variant="card" /> : null}
-          <nav aria-label="Browse" className={`flex flex-wrap items-baseline gap-x-3 gap-y-1 ${social.discordId ? "mt-6" : ""}`}>
+        <div className={`flex flex-col gap-6 md:col-span-5 lg:col-span-3 ${hasContact ? "" : "lg:col-start-10"}`}>
+          {/* `empty:hidden` drops the wrapper (and its gap) when neither widget has anything to show. */}
+          <div className="flex flex-col gap-3 empty:hidden">
+            {social.discordId ? <DiscordPresence userId={social.discordId} variant="card" /> : null}
+            {social.showSpotify ? <SpotifyNowPlaying variant="card" /> : null}
+          </div>
+          <nav aria-label="Browse" className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <span aria-hidden className="label text-paper/40">
               Browse
             </span>

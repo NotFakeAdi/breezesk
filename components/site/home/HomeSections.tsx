@@ -22,6 +22,7 @@ import { DiscordPresence } from "../DiscordPresence";
 import { ArticleCard, ArticleGrid, SectionHeading } from "../ArticleCard";
 import { Reveal } from "../client";
 import { Faq } from "../Faq";
+import { SpotifyNowPlaying } from "../SpotifyNowPlaying";
 import { TwoTone } from "../TwoTone";
 import { DigitField } from "./DigitField";
 import { CopyField, CountUp, ScrollFillText, Tape, type TapeItem } from "./motion";
@@ -494,9 +495,11 @@ async function Hero({ config }: { config: SectionConfig<"masthead"> }) {
             {intro}
           </p>
         ) : null}
-        {social.discordId ? (
-          <div className="mt-7 animate-fade-up" style={after(1)}>
-            <DiscordPresence userId={social.discordId} variant="pill" />
+        {social.discordId || social.showSpotify ? (
+          // `empty:hidden`: the Spotify pill renders nothing until there is a track.
+          <div className="mt-7 flex animate-fade-up flex-wrap items-center justify-center gap-3 empty:hidden" style={after(1)}>
+            {social.discordId ? <DiscordPresence userId={social.discordId} variant="pill" /> : null}
+            {social.showSpotify ? <SpotifyNowPlaying variant="pill" /> : null}
           </div>
         ) : null}
         <span aria-hidden className="scroll-cue mt-10 animate-fade-up" style={after(2)} />

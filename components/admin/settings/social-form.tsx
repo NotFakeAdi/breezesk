@@ -1,12 +1,16 @@
 "use client";
 
-import { useId, useRef, useState, useTransition, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useId, useRef, useState, useTransition, type FormEvent } from "react";
 import { useToast } from "@/components/admin/toast";
-import { Button, EmptyState, Field, Input, Notice, Panel, Select } from "@/components/admin/ui";
+import { Button, buttonClass, ConfirmDialog, cx, EmptyState, Field, Input, Notice, Panel, Select } from "@/components/admin/ui";
 import { saveSocialSettingsAction } from "@/lib/admin/settings-actions";
+import { disconnectSpotifyAction } from "@/lib/admin/spotify-actions";
 import { SOCIAL_LABELS, SOCIAL_PLATFORMS, socialSchema, type SocialSettings } from "@/lib/settings/schema";
+import { httpsUrl, SPOTIFY_CONNECT_PATH, SPOTIFY_DASHBOARD_URL, type SpotifyNotice, type SpotifyStatus } from "@/lib/spotify-view";
 import { collectIssues } from "./issues";
 import { SaveBar } from "./save-bar";
+import { Switch } from "./switch";
 import { useUnsavedChanges } from "./use-unsaved-changes";
 
 type Platform = (typeof SOCIAL_PLATFORMS)[number];
@@ -29,24 +33,38 @@ const PLACEHOLDERS: Record<Platform, string> = {
 };
 
 const toPlain = (rows: Row[]) => rows.map(({ platform, url }) => ({ platform, url }));
-const snapshot = (value: Pick<SocialSettings, "links" | "discordId">) =>
-  JSON.stringify({ links: value.links, discordId: value.discordId });
+type Saved = Pick<SocialSettings, "links" | "discordId" | "showSpotify">;
+const snapshot = (value: Saved) =>
+  JSON.stringify({ links: value.links, discordId: value.discordId, showSpotify: value.showSpotify });
 
-/** Edits `social`: the links list (platform + URL, in display order) and the Discord presence ID. */
-export function SocialForm({ initial }: { initial: SocialSettings }) {
+/**
+ * Edits `social`: the links list (platform + URL, in display order), the
+ * Discord presence ID and whether the Spotify widget shows. The Spotify
+ * connection itself (OAuth tokens) lives outside these settings.
+ */
+export function SocialForm({
+  initial,
+  spotify,
+  spotifyNotice = null,
+}: {
+  initial: SocialSettings;
+  spotify: SpotifyStatus;
+  spotifyNotice?: SpotifyNotice | null;
+}) {
   const toast = useToast();
   const uid = useId();
   const nextKey = useRef(0);
   const [baseline, setBaseline] = useState(() => snapshot(initial));
   const [rows, setRows] = useState<Row[]>(() => initial.links.map((l, i) => ({ key: `i${i}`, ...l })));
   const [discordId, setDiscordId] = useState(initial.discordId);
+  const [showSpotify, setShowSpotify] = useState(initial.showSpotify);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [submitted, setSubmitted] = useState(false);
   const [saving, startSaving] = useTransition();
 
   const links = toPlain(rows);
   // The save action stores the whole parsed object, so every field is always sent.
-  const values = { links, discordId };
+  const values = { links, discordId, showSpotify };
   const dirty = snapshot(values) !== baseline;
   useUnsavedChanges(dirty);
 
@@ -95,6 +113,7 @@ export function SocialForm({ initial }: { initial: SocialSettings }) {
       setBaseline(snapshot(res.data));
       setRows(res.data.links.map((l) => ({ key: newKey(), ...l })));
       setDiscordId(res.data.discordId);
+      setShowSpotify(res.data.showSpotify);
       setSubmitted(false);
       setTouched({});
       toast.show("Social links saved", "success");
@@ -102,9 +121,10 @@ export function SocialForm({ initial }: { initial: SocialSettings }) {
   }
 
   function discard() {
-    const restored = JSON.parse(baseline) as Pick<SocialSettings, "links" | "discordId">;
+    const restored = JSON.parse(baseline) as Saved;
     setRows(restored.links.map((l) => ({ key: newKey(), ...l })));
     setDiscordId(restored.discordId);
+    setShowSpotify(restored.showSpotify);
     setSubmitted(false);
     setTouched({});
   }
@@ -228,7 +248,220 @@ export function SocialForm({ initial }: { initial: SocialSettings }) {
         </Field>
       </Panel>
 
+      <SpotifyPanel
+        status={spotify}
+        notice={spotifyNotice}
+        showSpotify={showSpotify}
+        onShowSpotifyChange={setShowSpotify}
+        switchId={`${uid}-showSpotify`}
+        error={errors.showSpotify ?? null}
+      />
+
       <SaveBar dirty={dirty} saving={saving} onDiscard={discard} saveLabel="Save social links" />
     </form>
+  );
+}
+
+/* ------------------------------- Spotify --------------------------------- */
+
+/**
+ * Connection status, setup steps and the show/hide switch. Connecting is a
+ * full navigation to the OAuth route; disconnecting is a Server Action.
+ * The switch is part of the social settings and is saved with the form.
+ */
+function SpotifyPanel({
+  status,
+  notice,
+  showSpotify,
+  onShowSpotifyChange,
+  switchId,
+  error,
+}: {
+  status: SpotifyStatus;
+  notice: SpotifyNotice | null;
+  showSpotify: boolean;
+  onShowSpotifyChange: (value: boolean) => void;
+  switchId: string;
+  error: string | null;
+}) {
+  const toast = useToast();
+  const router = useRouter();
+  const [confirming, setConfirming] = useState(false);
+  const [disconnecting, startDisconnect] = useTransition();
+  const state = !status.configured ? "not-configured" : status.connected ? "connected" : "not-connected";
+  const accountUrl = httpsUrl(status.account?.url);
+
+  // The notice comes from `?spotify=…` after the OAuth callback: show it once,
+  // and drop the parameter so a reload (or router.refresh) does not repeat it.
+  useEffect(() => {
+    if (!notice) return;
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("spotify")) return;
+    url.searchParams.delete("spotify");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+  }, [notice]);
+
+  function disconnect() {
+    startDisconnect(async () => {
+      try {
+        const res = await disconnectSpotifyAction();
+        if (!res.ok) {
+          toast.show(res.error, "error");
+          return;
+        }
+      } catch {
+        toast.show("Could not reach the server. Try again.", "error");
+        return;
+      }
+      setConfirming(false);
+      toast.show("Spotify disconnected", "success");
+      router.refresh();
+    });
+  }
+
+  return (
+    <Panel
+      title="Spotify"
+      description="The track you are listening to (or the last one you played), beside your Discord status on the homepage and in the footer."
+    >
+      <div className="space-y-5">
+        {notice ? <Notice tone={notice.tone}>{notice.message}</Notice> : null}
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="flex min-w-0 items-center gap-2.5 text-sm text-ink">
+            <span
+              aria-hidden
+              className={cx(
+                "size-2 shrink-0",
+                state === "connected" ? "bg-success" : state === "not-connected" ? "bg-accent" : "bg-muted",
+              )}
+            />
+            {state === "connected" ? (
+              <span className="min-w-0">
+                Connected as{" "}
+                {status.account && accountUrl ? (
+                  <a
+                    href={accountUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-medium underline decoration-rule-soft underline-offset-4 hover:decoration-ink"
+                  >
+                    {status.account.displayName}
+                    <span className="sr-only"> (opens in a new tab)</span>
+                  </a>
+                ) : (
+                  <span className="font-medium">{status.account?.displayName || "your Spotify account"}</span>
+                )}
+              </span>
+            ) : state === "not-connected" ? (
+              "Not connected"
+            ) : (
+              "Not configured"
+            )}
+          </p>
+          {state === "not-connected" ? (
+            // A plain link: the OAuth flow is a full-page redirect to Spotify and back.
+            <a href={SPOTIFY_CONNECT_PATH} className={buttonClass("primary")}>
+              Connect Spotify
+            </a>
+          ) : state === "connected" ? (
+            <Button onClick={() => setConfirming(true)} disabled={disconnecting}>
+              Disconnect
+            </Button>
+          ) : null}
+        </div>
+
+        {state === "not-configured" ? (
+          <SpotifySetup redirectUri={status.redirectUri} />
+        ) : (
+          <details className="border-t border-rule-soft pt-4">
+            <summary className="label cursor-pointer select-none text-muted hover:text-ink">Setup</summary>
+            <div className="mt-4">
+              <SpotifySetup redirectUri={status.redirectUri} />
+            </div>
+          </details>
+        )}
+
+        <div className="border-t border-rule-soft pt-5">
+          <div className="flex items-start gap-3">
+            <Switch id={switchId} checked={showSpotify} onChange={onShowSpotifyChange} label="Show what I’m playing" />
+            <div className="min-w-0">
+              <label htmlFor={switchId} className="cursor-pointer text-sm text-ink">
+                Show what I’m playing
+              </label>
+              <p className="mt-0.5 text-[0.8125rem] leading-snug text-muted">
+                On the homepage and in the footer, once Spotify is connected. Saved with the rest of this page.
+              </p>
+              {error ? (
+                <p className="mt-1 text-[0.8125rem] text-danger" role="alert">
+                  {error}
+                </p>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <ConfirmDialog
+        open={confirming}
+        onClose={() => !disconnecting && setConfirming(false)}
+        onConfirm={disconnect}
+        loading={disconnecting}
+        title="Disconnect Spotify?"
+        description="The site stops showing what you play, and the saved Spotify access is removed. You can connect again at any time."
+        confirmLabel="Disconnect"
+      />
+    </Panel>
+  );
+}
+
+/** The one-time setup, in the order it has to happen. */
+function SpotifySetup({ redirectUri }: { redirectUri: string }) {
+  const code = "font-mono text-[0.8125rem] text-ink";
+  return (
+    <ol className="list-decimal space-y-3 pl-5 text-sm leading-relaxed text-ink-2 marker:font-mono marker:text-[0.75rem] marker:text-muted">
+      <li>
+        In the{" "}
+        <a
+          href={SPOTIFY_DASHBOARD_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-ink underline decoration-rule-soft underline-offset-4 hover:decoration-ink"
+        >
+          Spotify developer dashboard
+          <span className="sr-only"> (opens in a new tab)</span>
+        </a>
+        , create an app (or open yours) and add this Redirect URI:
+        {redirectUri ? <CopyValue value={redirectUri} label="Redirect URI" /> : null}
+      </li>
+      <li>In the app’s User Management, add the Spotify account you listen on.</li>
+      <li>
+        In Vercel → Settings → Environment Variables, add <code className={code}>SPOTIFY_CLIENT_ID</code> and{" "}
+        <code className={code}>SPOTIFY_CLIENT_SECRET</code> from the app, then redeploy.
+      </li>
+      <li>Come back here and select Connect Spotify.</li>
+    </ol>
+  );
+}
+
+function CopyValue({ value, label }: { value: string; label: string }) {
+  const toast = useToast();
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      toast.show(`${label} copied`, "success");
+    } catch {
+      toast.show("Copy failed. Select the text and copy it instead.", "error");
+    }
+  }
+
+  return (
+    <span className="mt-2 flex max-w-xl items-stretch border border-rule-soft bg-paper-2">
+      <code className="min-w-0 flex-1 select-all break-all px-3 py-2 font-mono text-[0.8125rem] leading-snug text-ink">{value}</code>
+      <Button size="sm" variant="ghost" onClick={copy} className="h-auto! shrink-0 border-l-rule-soft" aria-label={`Copy ${label}`}>
+        Copy
+      </Button>
+    </span>
   );
 }

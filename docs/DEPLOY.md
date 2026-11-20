@@ -82,6 +82,25 @@ With `--env-file` (or `ENV_FILE`), the scripts load only that file and print the
 
 ---
 
+## Spotify now playing (optional)
+Shows what you're listening to (or last played) on the public site. Without the two variables below the feature stays off and nothing is shown.
+
+1. **Spotify app.** In the [Spotify developer dashboard](https://developer.spotify.com/dashboard) → your app → **Edit settings** → **Redirect URIs**, add:
+   - `https://breezesk.vercel.app/api/spotify/callback` (your `NEXT_PUBLIC_SITE_URL` + `/api/spotify/callback`; add the custom domain's too if you switch);
+   - `http://127.0.0.1:3000/api/spotify/callback` for local development. Spotify accepts loopback IPs only, not `localhost`, so locally set `NEXT_PUBLIC_SITE_URL=http://127.0.0.1:3000` and open the CMS at that address.
+
+   While the app is in **Development mode**, add your own Spotify account's email under **User Management**, or Spotify rejects the connection.
+2. **Credentials.** In Vercel → **Settings → Environment Variables** (Production), add `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET`. Mark the secret **Sensitive**. Then redeploy. (Or put both in `.env.vercel.local` and run `node scripts/vercel-env-push.mjs`.)
+3. **Connect.** In the CMS, open **Settings → Social → Spotify → Connect** and approve on Spotify. Do this from the site's own address (`NEXT_PUBLIC_SITE_URL`), not a preview URL.
+
+How it works:
+- The refresh token is stored in the database (`app_secrets`, key `spotify_refresh_token`), never sent to the browser. Access tokens live only in server memory.
+- `GET /api/spotify/now-playing` is public and returns only the track: title, artist, album, cover, link, progress. The CDN caches it for 15 seconds.
+- **Disconnect** in the CMS forgets the token. To revoke access on Spotify's side too, remove the app at spotify.com/account/apps. If Spotify rejects the token later, the site disconnects by itself; click **Connect** again.
+- Optional `SPOTIFY_REFRESH_TOKEN` overrides the stored token while it is set.
+
+---
+
 ## Alternative: Cloudflare R2 instead of Blob
 Set `STORAGE_DRIVER=s3` and fill in the five `S3_*` values in `.env.vercel.local` (endpoint, bucket, access key, secret key, public URL). Then run `node scripts/vercel-env-push.mjs`.
 

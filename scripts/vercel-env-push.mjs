@@ -5,7 +5,8 @@
  *
  * AUTH_SECRET and CRON_SECRET are required. The S3_* values are only needed
  * when using Cloudflare R2 instead of Vercel Blob; they are pushed only when
- * all five are filled in. Only allow-listed names are sent, values travel on
+ * all five are filled in. The optional SPOTIFY_* values are pushed when filled
+ * in. Only allow-listed names are sent, values travel on
  * stdin (never on the command line) and are stored as Vercel "sensitive"
  * Production variables; existing values are overwritten.
  * Requires the project to be linked (`vercel link`) and the CLI signed in.
@@ -16,7 +17,8 @@ import path from "node:path";
 
 const REQUIRED = ["AUTH_SECRET", "CRON_SECRET"];
 const R2 = ["S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY", "S3_PUBLIC_URL"];
-const ALLOWED = [...REQUIRED, ...R2];
+const OPTIONAL = ["SPOTIFY_CLIENT_ID", "SPOTIFY_CLIENT_SECRET"];
+const ALLOWED = [...REQUIRED, ...R2, ...OPTIONAL];
 
 const file = path.resolve(process.argv[2] || ".env.vercel.local");
 if (!fs.existsSync(file)) {
@@ -56,7 +58,7 @@ if (r2Filled.length) {
     values[url] = values[url].replace(/\/+$/, "");
   }
 }
-const toPush = [...REQUIRED, ...(r2Filled.length ? R2 : [])];
+const toPush = [...REQUIRED, ...(r2Filled.length ? R2 : []), ...OPTIONAL.filter((k) => values[k])];
 
 const bin = path.resolve(".tools/node_modules/.bin", process.platform === "win32" ? "vercel.cmd" : "vercel");
 const cli = fs.existsSync(bin) ? bin : "vercel";

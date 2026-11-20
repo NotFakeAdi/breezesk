@@ -74,6 +74,7 @@ Every variable is documented in [`.env.example`](.env.example). The important on
 | `BLOB_READ_WRITE_TOKEN` | Added automatically when a Blob store is connected. |
 | `S3_*` | Only for R2: endpoint, bucket, keys and public URL. |
 | `CRON_SECRET` | Optional. Enables and protects the cron endpoint; scheduled posts go live without it. |
+| `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` | Optional. Turn on the Spotify "now playing" widget; connect your account under Settings → Social → Spotify. Setup: [`docs/DEPLOY.md`](docs/DEPLOY.md#spotify-now-playing-optional). `SPOTIFY_REFRESH_TOKEN` optionally overrides the stored token. |
 
 ---
 

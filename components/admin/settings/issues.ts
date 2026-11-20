@@ -32,6 +32,7 @@ export const FIELD_LABELS: Record<string, string> = {
   platform: "Platform",
   url: "Link",
   discordId: "Discord user ID",
+  showSpotify: "Show what I'm playing",
   // About
   title: "Title",
   intro: "Introduction",

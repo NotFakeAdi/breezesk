@@ -25,6 +25,11 @@ const schema = z.object({
   S3_PUBLIC_URL: z.string().optional(),
   LOCAL_DATA_DIR: z.string().optional(),
   CRON_SECRET: z.string().min(32, "CRON_SECRET must be at least 32 characters").optional(),
+  // Spotify "now playing" (lib/spotify.ts). Without both, the feature is off.
+  SPOTIFY_CLIENT_ID: z.string().optional(),
+  SPOTIFY_CLIENT_SECRET: z.string().optional(),
+  // Optional override for the refresh token stored by Settings → Social → Spotify → Connect.
+  SPOTIFY_REFRESH_TOKEN: z.string().optional(),
 });
 
 export type Env = z.infer<typeof schema>;

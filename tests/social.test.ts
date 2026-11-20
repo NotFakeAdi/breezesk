@@ -30,7 +30,7 @@ describe("social settings schema", () => {
   });
 
   it("defaults to the owner's Discord ID", () => {
-    expect(socialSchema.parse({})).toEqual({ links: DEFAULT_SOCIAL_LINKS, discordId: OWNER });
+    expect(socialSchema.parse({})).toEqual({ links: DEFAULT_SOCIAL_LINKS, discordId: OWNER, showSpotify: true });
     expect(DEFAULT_SOCIAL_LINKS.map((l) => l.url)).toEqual(["https://x.com/breezesk_", "https://t.me/breezesk", `https://discord.com/users/${OWNER}`]);
     expect(socialSchema.safeParse({ discordId: OWNER }).success).toBe(true);
   });

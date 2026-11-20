@@ -423,6 +423,57 @@ describe("getNowPlaying", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("keeps showing the last track, as not playing, while Spotify is rate limiting", async () => {
+    configure();
+    let limited = false;
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.startsWith("https://accounts.spotify.com")) return json({ access_token: "access-1", expires_in: 3600 });
+      if (limited) return json({ error: { status: 429, message: "API rate limit exceeded" } }, 429, { "retry-after": "60" });
+      if (url.includes("/me/player/currently-playing")) return new Response(null, { status: 204 });
+      return json(RECENTLY_PLAYED);
+    });
+    vi.useFakeTimers();
+    try {
+      const nowPlaying = await load();
+      const first = await nowPlaying();
+      expect(first.track?.title).toBeTruthy();
+      limited = true;
+      await vi.advanceTimersByTimeAsync(11_000);
+      const during = await nowPlaying();
+      expect(during.connected).toBe(true);
+      expect(during.track?.title).toBe(first.track?.title);
+      expect(during.track?.isPlaying).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("checks less often when nothing is playing", async () => {
+    configure();
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.startsWith("https://accounts.spotify.com")) return json({ access_token: "access-1", expires_in: 3600 });
+      if (url.includes("/me/player/currently-playing")) return new Response(null, { status: 204 });
+      return json(RECENTLY_PLAYED);
+    });
+    vi.useFakeTimers();
+    try {
+      const nowPlaying = await load();
+      await nowPlaying();
+      const apiCalls = () => fetchMock.mock.calls.filter(([u]) => String(u).startsWith("https://api.spotify.com")).length;
+      expect(apiCalls()).toBe(2);
+      await vi.advanceTimersByTimeAsync(5_000);
+      await nowPlaying();
+      expect(apiCalls()).toBe(2);
+      await vi.advanceTimersByTimeAsync(6_000);
+      await nowPlaying();
+      expect(apiCalls()).toBe(4);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("returns no track on network errors", async () => {
     configure();
     fetchMock.mockRejectedValue(new TypeError("fetch failed"));

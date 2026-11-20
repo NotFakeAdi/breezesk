@@ -297,8 +297,20 @@ function warn(message: string, err?: unknown) {
  * request), so a burst of visitors costs a single Spotify call.
  */
 const RESULT_TTL_MS = 2_500;
+/**
+ * When nothing is playing the answer (the last track played) only changes when
+ * playback starts, and each check costs two Spotify calls, so it is kept
+ * longer. A track that starts playing shows up within this long.
+ */
+const IDLE_RESULT_TTL_MS = 10_000;
 let recentResult: { value: NowPlaying; at: number } | null = null;
 let pendingResult: Promise<NowPlaying> | null = null;
+/** The last track this instance saw: shown as "last played" while Spotify is briefly unavailable or rate limiting. */
+let lastTrack: SpotifyTrack | null = null;
+
+function lastKnown(): NowPlaying {
+  return { configured: true, connected: true, track: lastTrack ? { ...lastTrack, isPlaying: false } : null };
+}
 
 /** A remembered result `elapsedMs` later: a playing track's progress moves on with the clock. */
 function aged(result: NowPlaying, elapsedMs: number): NowPlaying {
@@ -311,6 +323,7 @@ function aged(result: NowPlaying, elapsedMs: number): NowPlaying {
 function forgetResult() {
   recentResult = null;
   pendingResult = null;
+  lastTrack = null;
 }
 
 /**
@@ -321,7 +334,8 @@ export async function getNowPlaying(): Promise<NowPlaying> {
   if (!spotifyConfigured()) return { configured: false, connected: false, track: null };
 
   const now = Date.now();
-  if (recentResult && now - recentResult.at < RESULT_TTL_MS) return aged(recentResult.value, now - recentResult.at);
+  const ttl = recentResult?.value.track?.isPlaying ? RESULT_TTL_MS : IDLE_RESULT_TTL_MS;
+  if (recentResult && now - recentResult.at < ttl) return aged(recentResult.value, now - recentResult.at);
   if (pendingResult) return pendingResult;
 
   const promise = fetchNowPlaying();
@@ -344,16 +358,21 @@ async function fetchNowPlaying(): Promise<NowPlaying> {
     return { configured: true, connected: false, track: null };
   }
   if (!source || source.token === revokedToken) return { configured: true, connected: false, track: null };
-  if (Date.now() < rateLimitedUntil) return { configured: true, connected: true, track: null };
+  if (Date.now() < rateLimitedUntil) return lastKnown();
 
   try {
     const accessToken = await accessTokenFor(source);
     const current = await apiGet("/me/player/currently-playing?additional_types=episode", accessToken);
     // 204 (nothing playing) or a 200 without a usable item (an ad, a private session): show the last track.
     const playing = current.status === 200 ? normaliseCurrentlyPlaying(current.json) : null;
-    if (playing) return { configured: true, connected: true, track: playing };
+    if (playing) {
+      lastTrack = playing;
+      return { configured: true, connected: true, track: playing };
+    }
     const recent = await apiGet("/me/player/recently-played?limit=1", accessToken);
-    return { configured: true, connected: true, track: normaliseRecentlyPlayed(recent.json) };
+    const last = normaliseRecentlyPlayed(recent.json);
+    if (last) lastTrack = last;
+    return { configured: true, connected: true, track: last ?? lastKnown().track };
   } catch (err) {
     if (err instanceof SpotifyError && err.code === "invalid_grant") {
       warn(
@@ -365,7 +384,7 @@ async function fetchNowPlaying(): Promise<NowPlaying> {
       return { configured: true, connected: false, track: null };
     }
     warn("now playing unavailable", err);
-    return { configured: true, connected: true, track: null };
+    return lastKnown();
   }
 }
 

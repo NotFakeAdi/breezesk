@@ -26,6 +26,7 @@ export function PostPanel({
   info,
   slugAuto,
   setSlugAuto,
+  onSlugFocusChange,
   taxonomy,
   onCreateTag,
   media,
@@ -36,6 +37,8 @@ export function PostPanel({
   info: ArticleInfo;
   slugAuto: boolean;
   setSlugAuto: (auto: boolean) => void;
+  /** Lets the editor hold back the server's cleaned-up slug while you're typing in the field. */
+  onSlugFocusChange?: (focused: boolean) => void;
   taxonomy: Taxonomy;
   onCreateTag: (name: string) => Promise<TaxonomyItem | null>;
   media: Record<string, MediaItem>;
@@ -71,9 +74,11 @@ export function PostPanel({
               setSlugAuto(false);
               update({ slug: normalizeSlugInput(e.target.value) });
             }}
+            onFocus={() => onSlugFocusChange?.(true)}
             onBlur={() => {
               const clean = slugify(meta.slug) || slugify(meta.title);
               if (clean !== meta.slug) update({ slug: clean });
+              onSlugFocusChange?.(false);
             }}
             className="min-w-0 flex-1 bg-transparent px-2 font-mono text-[0.8125rem] text-ink focus:outline-none"
           />

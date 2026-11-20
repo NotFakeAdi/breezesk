@@ -2,7 +2,7 @@
 
 import { EditorContent, useEditor } from "@tiptap/react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState, type MouseEvent } from "react";
 import { useToast } from "@/components/admin/toast";
 import { Button, ConfirmDialog, Dialog } from "@/components/admin/ui";
 import {
@@ -106,24 +106,64 @@ export function ArticleEditor({ article, taxonomy: initialTaxonomy, media: initi
     editorProps: { attributes: { class: SURFACE_CLASS, "aria-label": "Article body", spellcheck: "true" } },
   });
 
+  // With Cache Components, Next keeps this page alive but hidden when you
+  // navigate away (React <Activity>), and browser Back shows it again with the
+  // props it first loaded with. Hiding tears down effects, so TipTap destroys
+  // the editor and later rebuilds it from `article.state.content`, the body
+  // as it was when the page first opened. `latestDoc` keeps what you last
+  // wrote so the rebuilt editor shows that instead (and autosave never sends
+  // the old body over newer work).
+  const latestDoc = useRef<JSONContent | null>(null);
+  const lastEditor = useRef<typeof editor>(null);
+  /** Set by "Leave without saving": reload the server copy if this page is shown again. */
+  const reloadOnShow = useRef(false);
+  /** While the URL field is focused, the server's cleaned-up slug waits until you leave it. */
+  const slugFocused = useRef(false);
+  const pendingSlug = useRef<{ sent: string; result: string } | null>(null);
+
   /* ------------------------------ state ------------------------------ */
 
   const getState = useCallback(
     (): EditorState => ({
       ...metaRef.current,
-      content: editor && !editor.isDestroyed ? plainDoc(editor.getJSON()) : article.state.content,
+      content:
+        editor && !editor.isDestroyed
+          ? plainDoc(editor.getJSON())
+          : latestDoc.current
+            ? plainDoc(latestDoc.current)
+            : article.state.content,
     }),
     [editor, article.state.content],
   );
 
-  const onSaved = useCallback((result: { slug: string }, sent: EditorState) => {
-    // The server may normalise or de-duplicate the slug. Adopt it unless the field changed since this request.
-    if (result.slug !== sent.slug && metaRef.current.slug === sent.slug) {
-      metaRef.current = { ...metaRef.current, slug: result.slug };
+  const adoptSlug = useCallback((sent: string, result: string) => {
+    if (result !== sent && metaRef.current.slug === sent) {
+      metaRef.current = { ...metaRef.current, slug: result };
       setMeta(metaRef.current);
     }
-    setInfo((i) => (isCommitted(i.status) && !i.hasPendingChanges ? { ...i, hasPendingChanges: true } : i));
   }, []);
+
+  const onSaved = useCallback(
+    (result: { slug: string }, sent: EditorState) => {
+      // The server may normalise or de-duplicate the slug. Adopt it unless the field changed since this
+      // request, and not while you're typing in it ("markets-" would become "markets" mid-word).
+      if (slugFocused.current) pendingSlug.current = { sent: sent.slug, result: result.slug };
+      else adoptSlug(sent.slug, result.slug);
+      setInfo((i) => (isCommitted(i.status) && !i.hasPendingChanges ? { ...i, hasPendingChanges: true } : i));
+    },
+    [adoptSlug],
+  );
+
+  const onSlugFocusChange = useCallback(
+    (focused: boolean) => {
+      slugFocused.current = focused;
+      if (focused) return;
+      const pending = pendingSlug.current;
+      pendingSlug.current = null;
+      if (pending) adoptSlug(pending.sent, pending.result);
+    },
+    [adoptSlug],
+  );
 
   useEffect(() => {
     ctrl.configure({ articleId: id, getState, onSaved });
@@ -146,6 +186,7 @@ export function ArticleEditor({ article, taxonomy: initialTaxonomy, media: initi
       setMeta(m);
       setInfo(infoFrom(a));
       setSlugAuto(initialSlugAuto(a));
+      latestDoc.current = a.state.content;
       if (editor && !editor.isDestroyed) {
         editor.chain().setMeta("addToHistory", false).setContent(a.state.content, { emitUpdate: false }).run();
       }
@@ -155,6 +196,46 @@ export function ArticleEditor({ article, taxonomy: initialTaxonomy, media: initi
     },
     [editor, ctrl],
   );
+
+  // A rebuilt editor (the page was hidden and shown again) gets the latest body back.
+  useEffect(() => {
+    if (!editor) return;
+    if (lastEditor.current && lastEditor.current !== editor && latestDoc.current) {
+      editor.chain().setMeta("addToHistory", false).setContent(latestDoc.current, { emitUpdate: false }).run();
+    }
+    lastEditor.current = editor;
+    return () => {
+      // TipTap destroys the editor a tick after this runs, so it can still be read here.
+      if (!editor.isDestroyed) latestDoc.current = editor.getJSON() as JSONContent;
+    };
+  }, [editor]);
+
+  // Shown again after being hidden: pick up anything that changed on the server meanwhile
+  // (another tab, an action on the articles list), or drop edits you chose to leave unsaved.
+  const applyArticleRef = useRef(applyArticle);
+  useEffect(() => {
+    applyArticleRef.current = applyArticle;
+  });
+  const shownBefore = useRef(false);
+  const onShow = useEffectEvent(() => {
+    if (!shownBefore.current) {
+      shownBefore.current = true;
+      return;
+    }
+    void ctrl.exclusive(async () => {
+      let res: Awaited<ReturnType<typeof getEditorArticleAction>>;
+      try {
+        res = await getEditorArticleAction(id);
+      } catch {
+        return;
+      }
+      if (!res.ok || ctrl.hasUnsavedChanges() || ctrl.isBlocked()) return;
+      if (reloadOnShow.current || res.data.version !== ctrl.baseVersion) applyArticleRef.current(res.data);
+      else setInfo(infoFrom(res.data));
+      reloadOnShow.current = false;
+    });
+  });
+  useEffect(() => onShow(), []);
 
   // Body edits → autosave + (debounced) word count.
   useEffect(() => {
@@ -421,8 +502,10 @@ export function ArticleEditor({ article, taxonomy: initialTaxonomy, media: initi
     setLeaving(true);
     await ctrl.flush();
     setLeaving(false);
-    if (!ctrl.hasUnsavedChanges()) router.push("/admin/articles");
-    else toast.show("Couldn't save your changes. Stay on the page and try again.", "error");
+    if (!ctrl.hasUnsavedChanges()) {
+      setLeaveOpen(false);
+      router.push("/admin/articles");
+    } else toast.show("Couldn't save your changes. Stay on the page and try again.", "error");
   }
 
   function onMore(action: MoreAction) {
@@ -548,6 +631,7 @@ export function ArticleEditor({ article, taxonomy: initialTaxonomy, media: initi
               info={info}
               slugAuto={slugAuto}
               setSlugAuto={setSlugAuto}
+              onSlugFocusChange={onSlugFocusChange}
               taxonomy={taxonomy}
               onCreateTag={createTag}
               media={media}
@@ -615,7 +699,17 @@ export function ArticleEditor({ article, taxonomy: initialTaxonomy, media: initi
             <Button variant="ghost" onClick={() => setLeaveOpen(false)} disabled={leaving}>
               Stay
             </Button>
-            <Button variant="danger" onClick={() => router.push("/admin/articles")} disabled={leaving}>
+            <Button
+              variant="danger"
+              onClick={() => {
+                // Nothing is saved on the way out, and the server copy comes back if you return.
+                ctrl.discardPending();
+                reloadOnShow.current = true;
+                setLeaveOpen(false);
+                router.push("/admin/articles");
+              }}
+              disabled={leaving}
+            >
               Leave without saving
             </Button>
             <Button variant="primary" onClick={() => void saveAndLeave()} loading={leaving}>

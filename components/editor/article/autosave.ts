@@ -76,6 +76,8 @@ export class AutosaveController {
 
   start() {
     this.active = true;
+    // Coming back to a page that was hidden with edits still unsaved (the save on the way out failed).
+    if (this.change > this.saved && !this.blocked && !this.busy && !this.running) this.schedule();
   }
 
   stop() {
@@ -170,6 +172,16 @@ export class AutosaveController {
     return this.saveOnce("autosave");
   }
 
+  /** Forget local edits without saving them ("Leave without saving"). Keeps the server's version. */
+  discardPending() {
+    this.saved = this.change;
+    this.manualRequested = false;
+    this.queued = false;
+    this.clearTimers();
+    this.clearRetry();
+    this.settle();
+  }
+
   /** Record a successful write made by another operation (publish). */
   commit(version: number, counter: number, savedAt: string) {
     this.version = version;
@@ -257,17 +269,21 @@ export class AutosaveController {
       thrown = true;
       result = { ok: false, error: "Network error" };
     }
-    if (!this.active) return false;
 
     if (result.ok) {
+      // Recorded even if the editor was hidden meanwhile (the save on the way
+      // out): otherwise coming back would send a stale version and show a
+      // false "changed somewhere else" conflict.
       this.version = result.version;
       this.saved = Math.max(this.saved, counter);
       this.lastSavedAt = result.savedAt;
       this.attempt = 0;
       config.onSaved(result, state);
+      if (!this.active) return false;
       this.settle();
       return true;
     }
+    if (!this.active) return false;
 
     switch (result.code) {
       case "conflict":
@@ -377,6 +393,9 @@ export function useAutosave(initialVersion: number) {
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("beforeunload", onBeforeUnload);
       document.removeEventListener("visibilitychange", onVisibility);
+      // Leaving the page (Next keeps it alive but hidden): save what's pending
+      // now rather than dropping edits still waiting for the debounce.
+      void ctrl.flush();
       ctrl.stop();
     };
   }, [ctrl]);

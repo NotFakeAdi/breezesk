@@ -1,4 +1,5 @@
 import "server-only";
+import { grossFromNet } from "../calc/common";
 import { and, asc, desc, eq, gte, ilike, inArray, lte, or, type SQL } from "drizzle-orm";
 import { db, schema, type Database } from "@/db";
 import type { AssetClass, Direction, Publication, TradeStatus } from "../constants";
@@ -136,7 +137,12 @@ async function writeForexTrade(tx: Tx, existingId: string | null, input: ForexTr
       swap: input.swap,
       otherCosts: input.otherCosts,
       quoteToAccountRate: input.quoteToAccountRate,
-      manualGross: input.pnlSource === "manual" ? input.manualGross : null,
+      manualGross:
+        input.pnlSource === "manual"
+          ? input.manualGross
+          : input.pnlSource === "manual_net" && typeof input.manualGross === "number"
+            ? grossFromNet(input.manualGross, { commission: input.commission, financing: input.swap, otherCosts: input.otherCosts })
+            : null,
       manualRisk: input.riskBasis === "manual" ? input.manualRisk : null,
     },
     spec,
@@ -318,13 +324,19 @@ async function writeCryptoTrade(tx: Tx, existingId: string | null, input: Crypto
       accountCurrency: account.currency,
       balanceAtEntry: input.balanceAtEntry,
       leverage: input.leverage,
-      fees: fees.total,
+      // A final broker P&L already includes fees: never estimate extra ones from the rates.
+      fees: input.pnlSource === "manual_net" ? (fees.total ?? 0) : fees.total,
       entryLiquidity: input.entryLiquidity,
       exitLiquidity: input.exitLiquidity,
       funding: input.funding,
       otherCosts: input.otherCosts,
       settlementToAccountRate: input.settlementToAccountRate,
-      manualGross: input.pnlSource === "manual" ? input.manualGross : null,
+      manualGross:
+        input.pnlSource === "manual"
+          ? input.manualGross
+          : input.pnlSource === "manual_net" && typeof input.manualGross === "number"
+            ? grossFromNet(input.manualGross, { commission: fees.total ?? 0, financing: input.funding, otherCosts: input.otherCosts })
+            : null,
       manualRisk: input.riskBasis === "manual" ? input.manualRisk : null,
     },
     spec,

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { grossFromNet } from "@/lib/journal/calc/common";
 import { calculateCrypto, type CryptoSpec, settlementPnl } from "@/lib/journal/calc/crypto";
 import { economics } from "@/lib/journal/calc/economics";
 import { summarizeFills } from "@/lib/journal/calc/fills";
@@ -57,6 +58,14 @@ describe("EURUSD calculations", () => {
   it("uses the broker's P&L when entered, and handles breakeven", () => {
     expect(calculateForex({ ...base, manualGross: 248.3, commission: 7 }).net).toBe(241.3);
     expect(calculateForex({ ...base, exit: 1.085 }).gross).toBe(0);
+  });
+
+  it("keeps a broker's final P&L exactly as typed, with or without costs", () => {
+    const costs = { commission: 7, financing: -1.5 };
+    const r = calculateForex({ ...base, commission: 7, swap: -1.5, manualGross: grossFromNet(241.5, costs) });
+    expect(r.net).toBe(241.5);
+    expect(r.gross).toBe(250);
+    expect(calculateForex({ ...base, manualGross: grossFromNet(-120, {}) }).net).toBe(-120);
   });
 
   it("rejects a stop on the wrong side instead of inventing a risk", () => {

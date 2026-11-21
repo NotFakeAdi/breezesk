@@ -25,6 +25,7 @@ import {
 } from "@/lib/journal/actions/trades";
 import { createMistakeTagAction } from "@/lib/journal/actions/tags";
 import { calculateCrypto, feeFromRate, type CryptoSpec } from "@/lib/journal/calc/crypto";
+import { grossFromNet } from "@/lib/journal/calc/common";
 import { calculateForex, EURUSD_SPEC, type ForexSpec } from "@/lib/journal/calc/forex";
 import { round } from "@/lib/journal/calc/common";
 import {
@@ -118,7 +119,12 @@ export function TradeForm({
           swap: num(form.swap),
           otherCosts: num(form.otherCosts),
           quoteToAccountRate: num(form.quoteToAccountRate),
-          manualGross: form.pnlSource === "manual" ? num(form.manualGross) : null,
+          manualGross:
+            form.pnlSource === "manual"
+              ? num(form.manualGross)
+              : form.pnlSource === "manual_net" && num(form.manualGross) !== null
+                ? grossFromNet(num(form.manualGross) as number, { commission: num(form.commission), financing: num(form.swap), otherCosts: num(form.otherCosts) })
+                : null,
           manualRisk: form.riskBasis === "manual" ? num(form.manualRisk) : null,
         },
         spec,
@@ -149,13 +155,18 @@ export function TradeForm({
           accountCurrency,
           balanceAtEntry: num(form.balanceAtEntry),
           leverage: num(form.leverage),
-          fees: enteredFees,
+          fees: form.pnlSource === "manual_net" ? (enteredFees ?? 0) : enteredFees,
           entryLiquidity: form.entryLiquidity,
           exitLiquidity: form.exitLiquidity,
           funding: num(form.funding),
           otherCosts: num(form.otherCosts),
           settlementToAccountRate: num(form.settlementToAccountRate),
-          manualGross: form.pnlSource === "manual" ? num(form.manualGross) : null,
+          manualGross:
+            form.pnlSource === "manual"
+              ? num(form.manualGross)
+              : form.pnlSource === "manual_net" && num(form.manualGross) !== null
+                ? grossFromNet(num(form.manualGross) as number, { commission: enteredFees ?? 0, financing: num(form.funding), otherCosts: num(form.otherCosts) })
+                : null,
           manualRisk: form.riskBasis === "manual" ? num(form.manualRisk) : null,
         },
         spec,
@@ -463,12 +474,17 @@ export function TradeForm({
           <Panel title="Results">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="P&L source">
-                <Select value={form.pnlSource} onChange={(e) => set("pnlSource", e.target.value as "calculated" | "manual")}>
+                <Select value={form.pnlSource} onChange={(e) => set("pnlSource", e.target.value as "calculated" | "manual" | "manual_net")}>
                   <option value="calculated">Calculated</option>
-                  <option value="manual">Use the broker&apos;s P&amp;L</option>
+                  <option value="manual_net">Broker&apos;s final P&amp;L (after costs)</option>
+                  <option value="manual">Broker&apos;s gross P&amp;L (before costs)</option>
                 </Select>
               </Field>
-              {form.pnlSource === "manual" ? (
+              {form.pnlSource === "manual_net" ? (
+                <Field label={`Final P&L (${accountCurrency})`} hint="As your broker shows it. Commission, swap and costs below are optional.">
+                  <Input inputMode="decimal" value={form.manualGross} onChange={(e) => set("manualGross", e.target.value)} />
+                </Field>
+              ) : form.pnlSource === "manual" ? (
                 <Field label={`Gross P&L (${accountCurrency})`}>
                   <Input inputMode="decimal" value={form.manualGross} onChange={(e) => set("manualGross", e.target.value)} />
                 </Field>
@@ -702,12 +718,12 @@ export function TradeForm({
             </div>
           </Panel>
 
-          <Panel title="MAE / MFE">
+          <Panel title="How far the trade moved (optional)" description="MAE and MFE in trader terms. Copy them from your platform if it shows them; leave blank if not. They are never guessed from entry and exit.">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="MAE" hint="Enter from your platform; not calculated from entry and exit.">
+              <Field label="Worst point against you (MAE)" hint="The biggest open loss before you closed, in money. E.g. 150 if it was down $150 at worst.">
                 <Input inputMode="decimal" value={form.mae} onChange={(e) => set("mae", e.target.value)} />
               </Field>
-              <Field label="MFE" hint="Enter from your platform; not calculated from entry and exit.">
+              <Field label="Best point in your favour (MFE)" hint="The biggest open profit before you closed, in money. E.g. 400 if it was up $400 at best.">
                 <Input inputMode="decimal" value={form.mfe} onChange={(e) => set("mfe", e.target.value)} />
               </Field>
             </div>

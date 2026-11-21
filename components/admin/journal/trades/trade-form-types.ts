@@ -30,7 +30,7 @@ export type TradeFormInitial = {
   balanceAtEntry: string;
   commission: string;
   otherCosts: string;
-  pnlSource: "calculated" | "manual";
+  pnlSource: "calculated" | "manual" | "manual_net";
   manualGross: string;
   timeframe: string;
   marketBias: string;
@@ -168,8 +168,9 @@ export function tradeDetailToFormInitial(detail: {
     commission: number;
     financing: number;
     otherCosts: number;
-    pnlSource: "calculated" | "manual";
+    pnlSource: "calculated" | "manual" | "manual_net";
     grossPnl: number | null;
+    netPnl: number | null;
     session: string | null;
     timeframe: string;
     marketBias: string;
@@ -214,7 +215,7 @@ export function tradeDetailToFormInitial(detail: {
     commission: n2s(t.commission),
     otherCosts: n2s(t.otherCosts),
     pnlSource: t.pnlSource,
-    manualGross: t.pnlSource === "manual" ? n2s(t.grossPnl) : "",
+    manualGross: t.pnlSource === "manual" ? n2s(t.grossPnl) : t.pnlSource === "manual_net" ? n2s(t.netPnl) : "",
     timeframe: t.timeframe,
     marketBias: t.marketBias,
     entryModel: t.entryModel,

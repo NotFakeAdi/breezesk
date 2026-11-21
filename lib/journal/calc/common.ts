@@ -26,6 +26,14 @@ export function netPnl(gross: number, costs: { commission?: number | null; finan
   return round(gross - (costs.commission ?? 0) + (costs.financing ?? 0) - (costs.otherCosts ?? 0));
 }
 
+/**
+ * The gross P&L implied by a final (after-costs) P&L, so a broker's final figure can be entered as is:
+ * gross = net + commission − financing + other costs.
+ */
+export function grossFromNet(net: number, costs: { commission?: number | null; financing?: number | null; otherCosts?: number | null }): number {
+  return round(net + (costs.commission ?? 0) - (costs.financing ?? 0) + (costs.otherCosts ?? 0));
+}
+
 export function realizedR(net: number | null | undefined, initialRisk: number | null | undefined): number | null {
   if (!isNum(net) || !isNum(initialRisk) || initialRisk <= 0) return null;
   return round(net / initialRisk, 4);

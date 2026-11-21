@@ -63,7 +63,8 @@ const tradeBaseSchema = z.object({
 
   commission: money.default(0),
   otherCosts: money.default(0),
-  pnlSource: z.enum(["calculated", "manual"]).default("calculated"),
+  /** manual = broker gross (before costs); manual_net = broker final P&L (after costs). */
+  pnlSource: z.enum(["calculated", "manual", "manual_net"]).default("calculated"),
   manualGross: nullableNumber,
 
   timeframe: z.enum([...TIMEFRAMES, ""]).default(""),
@@ -122,7 +123,7 @@ export function checkTradeTimes(input: { status: string; openedAt: string; close
   if (!Number.isFinite(opened)) issues.push({ field: "openedAt", message: "Enter a valid open date and time." });
   if (input.status === "closed") {
     const hasExit = typeof input.exitPrice === "number" && input.exitPrice > 0;
-    const hasManual = input.pnlSource === "manual" && typeof input.manualGross === "number";
+    const hasManual = (input.pnlSource === "manual" || input.pnlSource === "manual_net") && typeof input.manualGross === "number";
     if (!hasExit && !hasManual) {
       issues.push({ field: "exitPrice", message: "A closed trade needs an exit price, or use the broker's P&L." });
     }

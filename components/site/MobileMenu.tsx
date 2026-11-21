@@ -104,7 +104,9 @@ export function MobileMenu({ nav, siteName, social }: { nav: NavLink[]; siteName
                     className="border-b border-rule-soft"
                   >
                     <Link href={link.href} onClick={close} className="flex items-baseline justify-between py-4">
-                      <span className={`headline text-[2rem] ${isTradingJournal(link.href) ? "inline-flex items-center gap-3 text-accent" : ""}`}>
+                      <span
+                        className={`headline text-[2rem] ${isTradingJournal(link.href) ? "inline-flex items-center gap-3 border border-ink bg-accent px-3 py-1 text-white shadow-[3px_3px_0_0_rgb(17_17_16)]" : ""}`}
+                      >
                         {isTradingJournal(link.href) ? <JournalMark /> : null}
                         {link.label}
                       </span>

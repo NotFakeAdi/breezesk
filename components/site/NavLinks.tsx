@@ -27,14 +27,19 @@ export function NavLinksView({ links, activePath }: { links: NavLink[]; activePa
         const external = /^https?:/.test(link.href);
         const journal = isTradingJournal(link.href);
         return (
-          <li key={link.href + link.label} className={`shrink-0 ${journal ? "border-l border-rule-soft pl-6 xl:pl-8" : ""}`}>
+          <li key={link.href + link.label} className={`shrink-0 ${journal ? "py-1 pr-1" : ""}`}>
             <Link
               href={link.href}
               aria-current={active ? "page" : undefined}
               {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-              className={`label relative py-2 transition-colors hover:text-accent ${journal ? "inline-flex items-center gap-1.5 text-accent" : ""} ${
-                active ? "text-ink after:absolute after:inset-x-0 after:-bottom-0.5 after:h-px after:bg-ink" : journal ? "" : "text-ink-2"
-              }`}
+              className={
+                journal
+                  ? // A boxed, offset-shadow button: the one link that is records, not articles.
+                    `label inline-flex items-center gap-1.5 border border-ink bg-accent px-3 py-1.5 text-white shadow-[3px_3px_0_0_rgb(17_17_16)] transition-[transform,box-shadow] hover:-translate-x-px hover:-translate-y-px hover:shadow-[4px_4px_0_0_rgb(17_17_16)] active:translate-x-0.5 active:translate-y-0.5 active:shadow-[1px_1px_0_0_rgb(17_17_16)] ${active ? "ring-2 ring-accent/30" : ""}`
+                  : `label relative py-2 transition-colors hover:text-accent ${
+                      active ? "text-ink after:absolute after:inset-x-0 after:-bottom-0.5 after:h-px after:bg-ink" : "text-ink-2"
+                    }`
+              }
             >
               {journal ? <JournalMark /> : null}
               {link.label}

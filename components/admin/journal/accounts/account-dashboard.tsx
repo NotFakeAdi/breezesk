@@ -18,7 +18,7 @@ import { rulesSchema, type CheckStatus, type PhaseRules } from "@/lib/journal/ca
 import { ESTIMATE_NOTE } from "@/lib/journal/calc/rules";
 import {
   ACCOUNT_STATUSES,
-  ASSET_CLASS_LABELS,
+  ASSET_CLASS_LABELS, FUNDING_LABELS, fundingSource,
   CHALLENGE_TYPE_LABELS,
   PHASE_KINDS,
   TRANSACTION_KIND_LABELS,
@@ -96,7 +96,7 @@ export function AccountDashboard({ detail, templates }: { detail: AccountDetail;
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-ink pb-5">
         <div>
           <p className="label text-muted">
-            {account.firmName ?? "No firm"} · {ASSET_CLASS_LABELS[account.assetClass]} · {CHALLENGE_TYPE_LABELS[account.challengeType as ChallengeType] ?? account.challengeType}
+            {FUNDING_LABELS[fundingSource(account.accountKind)]} · {account.firmName ?? "No firm"} · {ASSET_CLASS_LABELS[account.assetClass]} · {CHALLENGE_TYPE_LABELS[account.challengeType as ChallengeType] ?? account.challengeType}
           </p>
           <h1 className="headline text-3xl md:text-4xl">{account.nickname}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-2">

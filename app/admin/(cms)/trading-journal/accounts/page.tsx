@@ -6,7 +6,7 @@ import { LinkButton } from "@/components/admin/link-button";
 import { Bone, TableSkeleton } from "@/components/admin/skeletons";
 import { Badge, EmptyState, PageHeader } from "@/components/admin/ui";
 import { requireAdminPage } from "@/lib/auth/dal";
-import { ACCOUNT_STATUSES, ASSET_CLASS_LABELS, type AccountStatus, type AssetClass } from "@/lib/journal/constants";
+import { ACCOUNT_STATUSES, ASSET_CLASS_LABELS, FUNDING_LABELS, fundingSource, type AccountStatus, type AssetClass } from "@/lib/journal/constants";
 import { listAccountsWithStats } from "@/lib/journal/server/accounts";
 import { listFirms } from "@/lib/journal/server/firms";
 
@@ -103,7 +103,10 @@ async function Accounts({ searchParams }: { searchParams: PageProps<"/admin/trad
                     <Link href={`/admin/trading-journal/accounts/${a.id}`} className="font-serif text-base text-ink hover:underline hover:underline-offset-4">
                       {a.nickname}
                     </Link>
-                    <p className="meta mt-0.5 normal-case">{a.firmName ?? "No firm"} · {ASSET_CLASS_LABELS[a.assetClass]}</p>
+                    <p className="meta mt-0.5 normal-case">
+                      <Badge tone={fundingSource(a.accountKind) === "prop" ? "scheduled" : "neutral"}>{FUNDING_LABELS[fundingSource(a.accountKind)]}</Badge>{" "}
+                      {a.firmName ?? "No firm"} · {ASSET_CLASS_LABELS[a.assetClass]}
+                    </p>
                   </th>
                   <td className="py-3 pr-4"><Badge tone={STATUS_TONE[a.status]}>{a.status}</Badge></td>
                   <td className="py-3 pr-4 text-ink-2">{a.currentPhaseName ?? "—"}</td>

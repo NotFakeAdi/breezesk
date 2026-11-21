@@ -1,3 +1,4 @@
+import { FUNDING_LABELS, fundingSource } from "@/lib/journal/constants";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Eyebrow } from "@/components/site/Eyebrow";
@@ -38,7 +39,8 @@ export default async function JournalAccountPage({ params }: PageProps<"/journal
         <Eyebrow>{titleCase(account.assetClass)} account</Eyebrow>
         <h1 className="headline mt-4 text-[2.6rem] leading-[0.98] sm:text-6xl">{account.nickname}</h1>
         <p className="meta mt-3 normal-case tracking-normal text-muted">
-          {titleCase(account.accountKind)} · {titleCase(account.challengeType)}
+          <span className="text-accent">{FUNDING_LABELS[fundingSource(account.accountKind)]} account</span> · {titleCase(account.accountKind)} ·{" "}
+          {titleCase(account.challengeType)}
           {account.firmName ? <> · {account.firmName}</> : null}
           {account.platform ? <> · {account.platform}</> : null}
           {" · "}
@@ -50,7 +52,7 @@ export default async function JournalAccountPage({ params }: PageProps<"/journal
       <div className="container-page mt-10">
         <StatGrid
           stats={[
-            ...(account.size ? [{ label: "Account size", value: formatMoney(account.size.accountSize ?? account.size.startingBalance, account.currency, false) }] : []),
+            ...(account.size ? [{ label: "Starting capital", value: formatMoney(account.size.startingBalance ?? account.size.accountSize, account.currency, false) }] : []),
             ...(account.balance
               ? [
                   { label: "Recorded balance", value: formatMoney(account.balance.recordedBalance, account.currency, false) },

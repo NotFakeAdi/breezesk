@@ -57,6 +57,13 @@ export const ACCOUNT_KIND_LABELS: Record<(typeof ACCOUNT_KINDS)[number], string>
   demo: "Demo",
 };
 
+/** Whose money: a prop-firm account (evaluation, funded, instant) or your own (personal, demo). */
+export type FundingSource = "prop" | "personal";
+export const FUNDING_LABELS: Record<FundingSource, string> = { prop: "Prop firm", personal: "Personal" };
+export function fundingSource(accountKind: string): FundingSource {
+  return accountKind === "personal" || accountKind === "demo" ? "personal" : "prop";
+}
+
 export const CHALLENGE_TYPES = ["one_step", "two_step", "three_step", "instant", "custom", "other", "none"] as const;
 export type ChallengeType = (typeof CHALLENGE_TYPES)[number];
 export const CHALLENGE_TYPE_LABELS: Record<ChallengeType, string> = {

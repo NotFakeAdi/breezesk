@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Eyebrow } from "@/components/site/Eyebrow";
-import { ACCOUNT_KIND_LABELS, CHALLENGE_TYPE_LABELS, type AssetClass } from "@/lib/journal/constants";
+import { ACCOUNT_KIND_LABELS, FUNDING_LABELS, fundingSource, CHALLENGE_TYPE_LABELS, type AssetClass } from "@/lib/journal/constants";
 import { getPublicAccounts } from "@/lib/journal/server/public";
 
 const LABEL: Record<AssetClass, string> = { forex: "Forex", crypto: "Crypto" };
@@ -23,6 +23,7 @@ export async function AccountsListPage({ assetClass }: { assetClass: AssetClass 
                     {a.nickname}
                   </Link>
                   <p className="meta mt-1 normal-case tracking-normal text-muted">
+                    <span className="font-medium text-accent">{FUNDING_LABELS[fundingSource(a.accountKind)]}</span> ·{" "}
                     {ACCOUNT_KIND_LABELS[a.accountKind as keyof typeof ACCOUNT_KIND_LABELS] ?? a.accountKind} ·{" "}
                     {CHALLENGE_TYPE_LABELS[a.challengeType as keyof typeof CHALLENGE_TYPE_LABELS] ?? a.challengeType}
                     {a.firmName ? <> · {a.firmName}</> : null}

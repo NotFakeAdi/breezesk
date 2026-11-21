@@ -273,12 +273,24 @@ export async function mediaUsage(id: string): Promise<MediaUsage[]> {
     about: { title: "About page (portrait or content)", href: "/admin/settings/about" },
     general: { title: "Default social sharing image", href: "/admin/settings/general" },
   };
+  // Trading journal: trade screenshots (tj_trade_media).
+  const tradeMedia = await db()
+    .select({ id: schema.tjTrades.id, slug: schema.tjTrades.slug, assetClass: schema.tjTrades.assetClass })
+    .from(schema.tjTradeMedia)
+    .innerJoin(schema.tjTrades, eq(schema.tjTrades.id, schema.tjTradeMedia.tradeId))
+    .where(eq(schema.tjTradeMedia.mediaId, id))
+    .limit(20);
   return [
     ...articles.map((a) => ({ id: a.id, title: a.title, href: `/admin/articles/${a.id}/edit` })),
     ...settings.map((s) => ({
       id: `settings:${s.key}`,
       title: settingLabels[s.key]?.title ?? `Site settings (${s.key})`,
       href: settingLabels[s.key]?.href ?? "/admin/settings",
+    })),
+    ...tradeMedia.map((t) => ({
+      id: `trade:${t.id}`,
+      title: `Trade screenshot (${t.slug})`,
+      href: `/admin/trading-journal/${t.assetClass}/trades/${t.id}`,
     })),
   ];
 }

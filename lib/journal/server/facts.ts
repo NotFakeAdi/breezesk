@@ -157,8 +157,9 @@ export async function loadTradeFacts(filter: FactFilter = {}): Promise<JournalTr
 
   return rows.map((r) => {
     const fields = r.publicFields ?? {};
-    const showAccount = !filter.publishedOnly || r.accountVisibility === "public" || r.accountVisibility === "partial";
-    const showFirm = !filter.publishedOnly || r.accountVisibility === "public" || (r.accountVisibility === "partial" && fields.firm === true);
+    // A partly public account is named on its trades only when it shares its trades.
+    const showAccount = !filter.publishedOnly || r.accountVisibility === "public" || (r.accountVisibility === "partial" && fields.trades === true);
+    const showFirm = !filter.publishedOnly || r.accountVisibility === "public" || (showAccount && fields.firm === true);
     return {
       id: r.id,
       slug: r.slug,

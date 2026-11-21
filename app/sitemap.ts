@@ -1,10 +1,40 @@
 import type { MetadataRoute } from "next";
 import { getAllPublicArticles, getCategories, getPopularTags } from "@/lib/public/queries";
 import { absoluteUrl } from "@/lib/public/site";
+import { getPublicAccounts, getPublicJournalSettings, getPublicReviews } from "@/lib/journal/server/public";
+import { getPublicTradeFacts } from "@/lib/journal/server/facts";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [articles, categories, tags] = await Promise.all([getAllPublicArticles(), getCategories(), getPopularTags(500)]);
   const latest = articles[0]?.modifiedAt;
+
+  const journalSettings = await getPublicJournalSettings();
+  const journalUrls: MetadataRoute.Sitemap = [];
+  if (journalSettings.publicEnabled) {
+    const [forexTrades, cryptoTrades, accounts, reviews] = await Promise.all([
+      getPublicTradeFacts({ assetClass: "forex" }),
+      getPublicTradeFacts({ assetClass: "crypto" }),
+      getPublicAccounts(),
+      getPublicReviews(),
+    ]);
+    journalUrls.push(
+      { url: absoluteUrl("/journal"), changeFrequency: "daily", priority: 0.7 },
+      { url: absoluteUrl("/journal/forex"), changeFrequency: "daily", priority: 0.6 },
+      { url: absoluteUrl("/journal/forex/trades"), changeFrequency: "daily", priority: 0.5 },
+      { url: absoluteUrl("/journal/forex/calendar"), changeFrequency: "weekly", priority: 0.3 },
+      { url: absoluteUrl("/journal/forex/accounts"), changeFrequency: "weekly", priority: 0.3 },
+      { url: absoluteUrl("/journal/crypto"), changeFrequency: "daily", priority: 0.6 },
+      { url: absoluteUrl("/journal/crypto/trades"), changeFrequency: "daily", priority: 0.5 },
+      { url: absoluteUrl("/journal/crypto/calendar"), changeFrequency: "weekly", priority: 0.3 },
+      { url: absoluteUrl("/journal/crypto/accounts"), changeFrequency: "weekly", priority: 0.3 },
+      { url: absoluteUrl("/journal/reviews"), changeFrequency: "weekly", priority: 0.4 },
+      ...forexTrades.map((t) => ({ url: absoluteUrl(`/journal/forex/trades/${t.slug}`), changeFrequency: "monthly" as const, priority: 0.4 })),
+      ...cryptoTrades.map((t) => ({ url: absoluteUrl(`/journal/crypto/trades/${t.slug}`), changeFrequency: "monthly" as const, priority: 0.4 })),
+      ...accounts.map((a) => ({ url: absoluteUrl(`/journal/accounts/${a.slug}`), changeFrequency: "weekly" as const, priority: 0.4 })),
+      ...reviews.map((r) => ({ url: absoluteUrl(`/journal/reviews/${r.slug}`), changeFrequency: "monthly" as const, priority: 0.4 })),
+    );
+  }
+
   return [
     { url: absoluteUrl("/"), lastModified: latest, changeFrequency: "daily", priority: 1 },
     { url: absoluteUrl("/archive"), lastModified: latest, changeFrequency: "daily", priority: 0.6 },
@@ -19,5 +49,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "monthly" as const,
       priority: 0.8,
     })),
+    ...journalUrls,
   ];
 }

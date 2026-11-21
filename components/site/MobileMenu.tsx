@@ -2,6 +2,7 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
+import { isTradingJournal, JournalMark } from "./NavLinks";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { NavLink } from "@/lib/public/site";
@@ -103,7 +104,10 @@ export function MobileMenu({ nav, siteName, social }: { nav: NavLink[]; siteName
                     className="border-b border-rule-soft"
                   >
                     <Link href={link.href} onClick={close} className="flex items-baseline justify-between py-4">
-                      <span className="headline text-[2rem]">{link.label}</span>
+                      <span className={`headline text-[2rem] ${isTradingJournal(link.href) ? "inline-flex items-center gap-3 text-accent" : ""}`}>
+                        {isTradingJournal(link.href) ? <JournalMark /> : null}
+                        {link.label}
+                      </span>
                       <span className="meta">{String(i + 1).padStart(2, "0")}</span>
                     </Link>
                   </motion.li>

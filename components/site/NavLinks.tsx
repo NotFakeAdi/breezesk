@@ -4,6 +4,20 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { NavLink } from "@/lib/public/site";
 
+/** The trading journal is a different kind of page (records, not articles), so its menu link looks different. */
+export const isTradingJournal = (href: string) => href === "/journal" || href.startsWith("/journal/");
+
+/** Small rising-bars mark shown before the trading journal link. */
+export function JournalMark({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 12 12" aria-hidden className={`inline-block size-[0.8em] ${className}`} fill="currentColor">
+      <rect x="0.5" y="7" width="2.5" height="4.5" />
+      <rect x="4.75" y="4" width="2.5" height="7.5" />
+      <rect x="9" y="0.5" width="2.5" height="11" />
+    </svg>
+  );
+}
+
 /** Navigation list. `activePath` null renders without highlighting (static shell). */
 export function NavLinksView({ links, activePath }: { links: NavLink[]; activePath: string | null }) {
   return (
@@ -11,16 +25,18 @@ export function NavLinksView({ links, activePath }: { links: NavLink[]; activePa
       {links.map((link) => {
         const active = !!activePath && link.href !== "/" && (activePath === link.href || activePath.startsWith(`${link.href}/`));
         const external = /^https?:/.test(link.href);
+        const journal = isTradingJournal(link.href);
         return (
-          <li key={link.href + link.label} className="shrink-0">
+          <li key={link.href + link.label} className={`shrink-0 ${journal ? "border-l border-rule-soft pl-6 xl:pl-8" : ""}`}>
             <Link
               href={link.href}
               aria-current={active ? "page" : undefined}
               {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-              className={`label relative py-2 transition-colors hover:text-accent ${
-                active ? "text-ink after:absolute after:inset-x-0 after:-bottom-0.5 after:h-px after:bg-ink" : "text-ink-2"
+              className={`label relative py-2 transition-colors hover:text-accent ${journal ? "inline-flex items-center gap-1.5 text-accent" : ""} ${
+                active ? "text-ink after:absolute after:inset-x-0 after:-bottom-0.5 after:h-px after:bg-ink" : journal ? "" : "text-ink-2"
               }`}
             >
+              {journal ? <JournalMark /> : null}
               {link.label}
             </Link>
           </li>

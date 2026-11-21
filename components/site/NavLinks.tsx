@@ -20,34 +20,45 @@ export function JournalMark({ className = "" }: { className?: string }) {
 
 /** Navigation list. `activePath` null renders without highlighting (static shell). */
 export function NavLinksView({ links, activePath }: { links: NavLink[]; activePath: string | null }) {
+  const isActive = (href: string) => !!activePath && href !== "/" && (activePath === href || activePath.startsWith(`${href}/`));
+  const sections = links.filter((l) => !isTradingJournal(l.href));
+  const journal = links.find((l) => isTradingJournal(l.href));
   return (
-    <ul className="flex min-w-0 items-center gap-x-6 overflow-x-auto xl:gap-x-8 [scrollbar-width:none]">
-      {links.map((link) => {
-        const active = !!activePath && link.href !== "/" && (activePath === link.href || activePath.startsWith(`${link.href}/`));
-        const external = /^https?:/.test(link.href);
-        const journal = isTradingJournal(link.href);
-        return (
-          <li key={link.href + link.label} className={`shrink-0 ${journal ? "py-1 pr-1" : ""}`}>
-            <Link
-              href={link.href}
-              aria-current={active ? "page" : undefined}
-              {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-              className={
-                journal
-                  ? // A boxed, offset-shadow button: the one link that is records, not articles.
-                    `label inline-flex items-center gap-1.5 border border-ink bg-accent px-3 py-1.5 text-white shadow-[3px_3px_0_0_rgb(17_17_16)] transition-[transform,box-shadow] hover:-translate-x-px hover:-translate-y-px hover:shadow-[4px_4px_0_0_rgb(17_17_16)] active:translate-x-0.5 active:translate-y-0.5 active:shadow-[1px_1px_0_0_rgb(17_17_16)] ${active ? "ring-2 ring-accent/30" : ""}`
-                  : `label relative py-2 transition-colors hover:text-accent ${
-                      active ? "text-ink after:absolute after:inset-x-0 after:-bottom-0.5 after:h-px after:bg-ink" : "text-ink-2"
-                    }`
-              }
-            >
-              {journal ? <JournalMark /> : null}
-              {link.label}
-            </Link>
-          </li>
-        );
-      })}
-    </ul>
+    <div className="flex min-w-0 items-center gap-x-5 xl:gap-x-8">
+      <ul className="flex min-w-0 items-center gap-x-5 overflow-x-auto xl:gap-x-8 [scrollbar-width:none]">
+        {sections.map((link) => {
+          const active = isActive(link.href);
+          const external = /^https?:/.test(link.href);
+          return (
+            <li key={link.href + link.label} className="shrink-0">
+              <Link
+                href={link.href}
+                aria-current={active ? "page" : undefined}
+                {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                className={`label relative py-2 transition-colors hover:text-accent ${
+                  active ? "text-ink after:absolute after:inset-x-0 after:-bottom-0.5 after:h-px after:bg-ink" : "text-ink-2"
+                }`}
+              >
+                {link.label}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      {journal ? (
+        // Kept outside the scrolling list so it is never cut off: the one link that is records, not articles.
+        <Link
+          href={journal.href}
+          aria-current={isActive(journal.href) ? "page" : undefined}
+          className={`label inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border border-ink bg-accent px-3 py-1.5 text-white shadow-[3px_3px_0_0_rgb(17_17_16)] transition-[transform,box-shadow] hover:-translate-x-px hover:-translate-y-px hover:shadow-[4px_4px_0_0_rgb(17_17_16)] active:translate-x-0.5 active:translate-y-0.5 active:shadow-[1px_1px_0_0_rgb(17_17_16)] ${
+            isActive(journal.href) ? "ring-2 ring-accent/30" : ""
+          }`}
+        >
+          <JournalMark />
+          {journal.label}
+        </Link>
+      ) : null}
+    </div>
   );
 }
 

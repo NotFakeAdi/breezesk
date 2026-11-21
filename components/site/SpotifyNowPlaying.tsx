@@ -19,6 +19,7 @@ import {
   progressRatio,
   SPOTIFY_GREEN,
   toNowPlaying,
+  trackToShow,
   type NowPlayingTrack,
 } from "@/lib/spotify-view";
 
@@ -113,14 +114,20 @@ function startPolling(): () => void {
       if (disposed) return;
       if (!data) throw new Error("Now playing: unexpected response");
       if (!data.configured) halted = true;
-      if (hasTrack(data)) {
-        const receivedAt = Date.now();
-        const age = data.track.isPlaying ? Math.min(MAX_AGE_MS, (Number(res.headers.get("age")) || 0) * 1000) : 0;
-        publish({ phase: "ready", track: data.track, syncedAt: receivedAt - Math.max(0, age), receivedAt });
-        writeHint(true);
-      } else {
+      const before = getSnapshot();
+      const shown = before.phase === "ready" ? before.track : null;
+      const track = trackToShow(shown, data);
+      if (!track) {
         publish(EMPTY);
         writeHint(false);
+      } else if (hasTrack(data)) {
+        const receivedAt = Date.now();
+        const age = track.isPlaying ? Math.min(MAX_AGE_MS, (Number(res.headers.get("age")) || 0) * 1000) : 0;
+        publish({ phase: "ready", track, syncedAt: receivedAt - Math.max(0, age), receivedAt });
+        writeHint(true);
+      } else if (before.phase === "ready" && track !== shown) {
+        // No track in the answer: keep the one on screen, now as last played.
+        publish({ ...before, track });
       }
     } catch {
       if (disposed) return;

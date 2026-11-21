@@ -16,6 +16,9 @@ import { siteUrl } from "./env";
  *    SPOTIFY_REFRESH_TOKEN, when set, overrides the stored token.
  *  - Access tokens (valid ~1 hour) are kept in module memory only, keyed by
  *    the refresh token they came from, and refreshed ~60s before expiry.
+ *  - The last track shown is also saved under `spotify_last_track` (written
+ *    only when the track changes), so a server instance that has just
+ *    started, or that Spotify is rate limiting, still shows "Last played".
  *
  * Nothing here ever returns a token or the client secret to callers.
  */
@@ -34,6 +37,8 @@ export const SPOTIFY_SCOPES = [
 
 export const SPOTIFY_REFRESH_TOKEN_KEY = "spotify_refresh_token";
 export const SPOTIFY_ACCOUNT_KEY = "spotify_account";
+/** Public data, not a secret: the track the widget falls back to (see `lastKnown`). */
+export const SPOTIFY_LAST_TRACK_KEY = "spotify_last_track";
 
 export type SpotifyAccount = { displayName: string; url: string };
 
@@ -305,11 +310,94 @@ const RESULT_TTL_MS = 2_500;
 const IDLE_RESULT_TTL_MS = 10_000;
 let recentResult: { value: NowPlaying; at: number } | null = null;
 let pendingResult: Promise<NowPlaying> | null = null;
-/** The last track this instance saw: shown as "last played" while Spotify is briefly unavailable or rate limiting. */
-let lastTrack: SpotifyTrack | null = null;
 
-function lastKnown(): NowPlaying {
-  return { configured: true, connected: true, track: lastTrack ? { ...lastTrack, isPlaying: false } : null };
+/**
+ * The last track seen, by this instance or (through the database) any other:
+ * shown as "Last played" whenever Spotify has no answer (rate limiting, an
+ * outage, an empty history), so the widget never goes blank once a track has
+ * been seen.
+ */
+let lastTrack: SpotifyTrack | null = null;
+/** The track as this instance last saved or read it, so an unchanged track is not written again. */
+let savedTrackKey: string | null = null;
+/** When this instance last looked for a saved track (only while it has none of its own). */
+let storedTrackReadAt: number | null = null;
+/** Bumped by Connect/Disconnect, so a database read in flight then is not kept. */
+let trackGeneration = 0;
+const STORED_TRACK_RETRY_MS = 60_000;
+
+/** Identity of a track for saving: progress and "is playing" changes are not worth a write. */
+function trackKey(track: SpotifyTrack): string {
+  return JSON.stringify([track.url, track.title, track.artist, track.album, track.albumArt, track.playedAt]);
+}
+
+function asLastPlayed(track: SpotifyTrack): SpotifyTrack {
+  return { ...track, isPlaying: false, progressMs: 0 };
+}
+
+/** Keeps the track for later and saves it when it changed. Never throws. */
+async function remember(track: SpotifyTrack): Promise<void> {
+  lastTrack = track;
+  const key = trackKey(track);
+  if (key === savedTrackKey) return;
+  savedTrackKey = key;
+  try {
+    await db()
+      .insert(schema.appSecrets)
+      .values({ key: SPOTIFY_LAST_TRACK_KEY, value: JSON.stringify(asLastPlayed(track)) })
+      .onConflictDoUpdate({ target: schema.appSecrets.key, set: { value: sql`excluded.value` } });
+  } catch (err) {
+    if (savedTrackKey === key) savedTrackKey = null; // Try again on the next answer.
+    warn("could not save the last track", err);
+  }
+}
+
+/** The fallback answer: the last track, as not playing. Reads the saved copy when this instance has none. */
+async function lastKnown(): Promise<NowPlaying> {
+  if (!lastTrack && (storedTrackReadAt === null || Date.now() - storedTrackReadAt >= STORED_TRACK_RETRY_MS)) {
+    storedTrackReadAt = Date.now();
+    const generation = trackGeneration;
+    try {
+      const [row] = await db()
+        .select({ value: schema.appSecrets.value })
+        .from(schema.appSecrets)
+        .where(eq(schema.appSecrets.key, SPOTIFY_LAST_TRACK_KEY))
+        .limit(1);
+      const stored = parseStoredTrack(row?.value);
+      if (stored && !lastTrack && generation === trackGeneration) {
+        lastTrack = stored;
+        savedTrackKey = trackKey(stored);
+      }
+    } catch (err) {
+      warn("could not read the last track", err);
+    }
+  }
+  return { configured: true, connected: true, track: lastTrack ? asLastPlayed(lastTrack) : null };
+}
+
+/** A saved `spotify_last_track` value, checked field by field (it is shown on the public site). */
+function parseStoredTrack(raw: string | undefined): SpotifyTrack | null {
+  if (!raw) return null;
+  let value: Json | null;
+  try {
+    value = obj(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+  const title = str(value?.title);
+  const url = spotifyLink(value?.url);
+  if (!value || !title || !url) return null;
+  return {
+    isPlaying: false,
+    title,
+    artist: str(value.artist) ?? "",
+    album: str(value.album) ?? "",
+    albumArt: httpsUrl(value.albumArt)?.toString() ?? null,
+    url,
+    progressMs: 0,
+    durationMs: ms(value.durationMs),
+    playedAt: isoDate(value.playedAt),
+  };
 }
 
 /** A remembered result `elapsedMs` later: a playing track's progress moves on with the clock. */
@@ -324,11 +412,15 @@ function forgetResult() {
   recentResult = null;
   pendingResult = null;
   lastTrack = null;
+  savedTrackKey = null;
+  storedTrackReadAt = null;
+  trackGeneration += 1;
 }
 
 /**
  * What the owner is listening to now, or the last thing they played.
- * Never throws: on any failure the track is null (and a short warning is logged).
+ * Never throws: on any failure it falls back to the last track seen (or null
+ * when there has never been one), and a short warning is logged.
  */
 export async function getNowPlaying(): Promise<NowPlaying> {
   if (!spotifyConfigured()) return { configured: false, connected: false, track: null };
@@ -366,13 +458,14 @@ async function fetchNowPlaying(): Promise<NowPlaying> {
     // 204 (nothing playing) or a 200 without a usable item (an ad, a private session): show the last track.
     const playing = current.status === 200 ? normaliseCurrentlyPlaying(current.json) : null;
     if (playing) {
-      lastTrack = playing;
+      await remember(playing);
       return { configured: true, connected: true, track: playing };
     }
     const recent = await apiGet("/me/player/recently-played?limit=1", accessToken);
     const last = normaliseRecentlyPlayed(recent.json);
-    if (last) lastTrack = last;
-    return { configured: true, connected: true, track: last ?? lastKnown().track };
+    if (!last) return lastKnown();
+    await remember(last);
+    return { configured: true, connected: true, track: last };
   } catch (err) {
     if (err instanceof SpotifyError && err.code === "invalid_grant") {
       warn(
@@ -383,7 +476,11 @@ async function fetchNowPlaying(): Promise<NowPlaying> {
       await forgetRevoked(source);
       return { configured: true, connected: false, track: null };
     }
-    warn("now playing unavailable", err);
+    if (err instanceof SpotifyError && err.code === "rate_limited") {
+      warn(`Spotify is rate limiting; the next try is in ${Math.max(1, Math.ceil((rateLimitedUntil - Date.now()) / 1000))}s`);
+    } else {
+      warn("now playing unavailable", err);
+    }
     return lastKnown();
   }
 }
@@ -465,7 +562,7 @@ export async function disconnectSpotify(): Promise<void> {
   forgetResult();
   await db()
     .delete(schema.appSecrets)
-    .where(inArray(schema.appSecrets.key, [SPOTIFY_REFRESH_TOKEN_KEY, SPOTIFY_ACCOUNT_KEY]));
+    .where(inArray(schema.appSecrets.key, [SPOTIFY_REFRESH_TOKEN_KEY, SPOTIFY_ACCOUNT_KEY, SPOTIFY_LAST_TRACK_KEY]));
   // Again, in case a poll re-read the token while the delete was in flight.
   cachedAccess = null;
   setCachedSource(null);

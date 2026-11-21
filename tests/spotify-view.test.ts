@@ -18,6 +18,7 @@ import {
   timeAgo,
   toNowPlaying,
   trackLine,
+  trackToShow,
   type NowPlayingTrack,
 } from "@/lib/spotify-view";
 
@@ -219,6 +220,28 @@ describe("toNowPlaying", () => {
       track: { ...body.track, isPlaying: "yes", progressMs: -5, durationMs: Number.NaN, playedAt: "yesterday-ish" },
     });
     expect(odd?.track).toMatchObject({ isPlaying: false, progressMs: 0, durationMs: 0, playedAt: null });
+  });
+});
+
+describe("trackToShow", () => {
+  const connected = { configured: true, connected: true };
+
+  it("shows the track from the answer", () => {
+    const next = track({ title: "New" });
+    expect(trackToShow(track({ title: "Old" }), { ...connected, track: next })).toBe(next);
+    expect(trackToShow(null, { ...connected, track: next })).toBe(next);
+  });
+
+  it("keeps the track on screen, as last played, when a connected answer has none", () => {
+    expect(trackToShow(track({ title: "Old" }), { ...connected, track: null })).toEqual(track({ title: "Old", isPlaying: false }));
+    const paused = track({ isPlaying: false });
+    expect(trackToShow(paused, { ...connected, track: null })).toBe(paused);
+  });
+
+  it("clears it when Spotify is disconnected or not set up, or nothing was ever shown", () => {
+    expect(trackToShow(track(), { configured: true, connected: false, track: null })).toBeNull();
+    expect(trackToShow(track(), { configured: false, connected: false, track: null })).toBeNull();
+    expect(trackToShow(null, { ...connected, track: null })).toBeNull();
   });
 });
 

@@ -94,6 +94,18 @@ export function hasTrack(data: NowPlaying | null | undefined): data is NowPlayin
   return !!(data && data.configured && data.connected && data.track);
 }
 
+/**
+ * The track to show after a response. When Spotify is still connected but the
+ * answer has no track (the server could not reach Spotify and had nothing
+ * saved), the track already on screen stays, as last played. Not configured
+ * or disconnected clears it.
+ */
+export function trackToShow(previous: NowPlayingTrack | null, data: NowPlaying): NowPlayingTrack | null {
+  if (hasTrack(data)) return data.track;
+  if (previous && data.configured && data.connected) return previous.isPlaying ? { ...previous, isPlaying: false } : previous;
+  return null;
+}
+
 /* ------------------------------------------------------------------ */
 /*  Time and progress                                                  */
 /* ------------------------------------------------------------------ */

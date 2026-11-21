@@ -95,7 +95,8 @@ Shows what you're listening to (or last played) on the public site. Without the 
 
 How it works:
 - The refresh token is stored in the database (`app_secrets`, key `spotify_refresh_token`), never sent to the browser. Access tokens live only in server memory.
-- `GET /api/spotify/now-playing` is public and returns only the track: title, artist, album, cover, link, progress. The CDN caches it for 15 seconds.
+- `GET /api/spotify/now-playing` is public and returns only the track: title, artist, album, cover, link, progress. The CDN caches it for 3 seconds.
+- The last track shown is saved too (`app_secrets`, key `spotify_last_track`, written only when the track changes). While Spotify is unreachable or rate limiting, the widget shows it as "Last played" instead of going blank.
 - **Disconnect** in the CMS forgets the token. To revoke access on Spotify's side too, remove the app at spotify.com/account/apps. If Spotify rejects the token later, the site disconnects by itself; click **Connect** again.
 - Optional `SPOTIFY_REFRESH_TOKEN` overrides the stored token while it is set.
 

@@ -1,3 +1,5 @@
+import type { SQL } from "drizzle-orm";
+import { PgDialect } from "drizzle-orm/pg-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   buildAuthorizeUrl,
@@ -279,17 +281,60 @@ describe("configuration and authorize URL", () => {
   });
 });
 
+const dialect = new PgDialect();
+/** The values a drizzle condition compares against (e.g. the keys in `key = …` or `key in (…)`). */
+const paramsOf = (condition: SQL) => dialect.sqlToQuery(condition).params.map(String);
+
+/** A stand-in for the `app_secrets` key/value table, enough for lib/spotify.ts. */
+function memoryDb() {
+  const rows = new Map<string, string>();
+  const state = { rows, reads: 0, writes: 0, failWrites: false };
+  const db = {
+    select: () => ({
+      from: () => ({
+        where: (condition: SQL) => {
+          state.reads += 1;
+          const keys = paramsOf(condition);
+          const found = [...rows].filter(([key]) => keys.includes(key)).map(([key, value]) => ({ key, value }));
+          return Object.assign(Promise.resolve(found), { limit: async (n: number) => found.slice(0, n) });
+        },
+      }),
+    }),
+    insert: () => ({
+      values: (values: { key: string; value: string } | { key: string; value: string }[]) => ({
+        onConflictDoUpdate: async () => {
+          state.writes += 1;
+          if (state.failWrites) throw new Error("database unavailable");
+          for (const row of [values].flat()) rows.set(row.key, row.value);
+          return [];
+        },
+      }),
+    }),
+    delete: () => ({
+      where: async (condition: SQL) => {
+        for (const key of paramsOf(condition)) rows.delete(key);
+        return [];
+      },
+    }),
+  };
+  return { state, db };
+}
+
 describe("getNowPlaying", () => {
   const fetchMock = vi.fn<typeof fetch>();
+  let memory = memoryDb();
 
   beforeEach(() => {
     vi.resetModules();
     fetchMock.mockReset();
     vi.stubGlobal("fetch", fetchMock);
     vi.spyOn(console, "warn").mockImplementation(() => {});
+    memory = memoryDb();
+    vi.doMock("@/db", async () => ({ db: () => memory.db, schema: await vi.importActual("@/db/schema") }));
   });
 
   afterEach(() => {
+    vi.doUnmock("@/db");
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
@@ -303,7 +348,7 @@ describe("getNowPlaying", () => {
   function configure() {
     vi.stubEnv("SPOTIFY_CLIENT_ID", CLIENT_ID);
     vi.stubEnv("SPOTIFY_CLIENT_SECRET", CLIENT_SECRET);
-    // The env override avoids the database in these tests.
+    // The env override keeps the refresh token out of the (in-memory) database.
     vi.stubEnv("SPOTIFY_REFRESH_TOKEN", "test-refresh-token");
   }
 
@@ -409,7 +454,7 @@ describe("getNowPlaying", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("returns no track on 429 and backs off for Retry-After", async () => {
+  it("returns no track on 429 when none was ever seen, and backs off for Retry-After", async () => {
     configure();
     fetchMock.mockImplementation(async (input) => {
       const url = String(input);
@@ -479,6 +524,146 @@ describe("getNowPlaying", () => {
     fetchMock.mockRejectedValue(new TypeError("fetch failed"));
     expect(await (await load())()).toEqual({ configured: true, connected: true, track: null });
   });
+
+  const LIMITED = () => json({ error: { status: 429, message: "API rate limit exceeded" } }, 429, { "retry-after": "600" });
+  const SAVED = '{"title":"Saved Song","artist":"Saved Artist","album":"Saved Album","albumArt":"https://i.scdn.co/image/saved","url":"https://open.spotify.com/track/saved","durationMs":200000,"playedAt":"2026-11-20T08:00:00.000Z","isPlaying":false,"progressMs":0}';
+
+  it("a server that has just started shows the saved last track while Spotify is rate limiting", async () => {
+    configure();
+    let limited = false;
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.startsWith("https://accounts.spotify.com")) return json({ access_token: "access-1", expires_in: 3600 });
+      if (limited) return LIMITED();
+      if (url.includes("/me/player/currently-playing")) return new Response(null, { status: 204 });
+      return json(RECENTLY_PLAYED);
+    });
+    vi.useFakeTimers();
+    try {
+      // One server sees the track and saves it, once.
+      const first = await (await load())();
+      expect(memory.state.writes).toBe(1);
+      expect(JSON.parse(memory.state.rows.get("spotify_last_track") ?? "null")).toMatchObject({
+        title: "Never Gonna Give You Up",
+        isPlaying: false,
+        playedAt: "2026-11-19T21:15:30.123Z",
+      });
+
+      // Another one starts while Spotify is refusing requests.
+      limited = true;
+      vi.resetModules();
+      const nowPlaying = await load();
+      const during = await nowPlaying();
+      expect(during).toEqual({ configured: true, connected: true, track: { ...first.track, isPlaying: false, progressMs: 0 } });
+
+      // It waits out Retry-After without asking Spotify, or the database, again.
+      fetchMock.mockClear();
+      const reads = memory.state.reads;
+      await vi.advanceTimersByTimeAsync(11_000);
+      expect((await nowPlaying()).track?.title).toBe("Never Gonna Give You Up");
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(memory.state.reads).toBe(reads);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("saves a track when it changes, not on every check", async () => {
+    configure();
+    let body: unknown = CURRENTLY_PLAYING_TRACK;
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.startsWith("https://accounts.spotify.com")) return json({ access_token: "access-1", expires_in: 3600 });
+      if (url.includes("currently-playing")) return json(body);
+      return json(RECENTLY_PLAYED);
+    });
+    vi.useFakeTimers();
+    try {
+      const nowPlaying = await load();
+      await nowPlaying();
+      // The same song playing on: its progress changes, the saved copy does not.
+      body = { ...CURRENTLY_PLAYING_TRACK, progress_ms: 90_000 };
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect((await nowPlaying()).track?.progressMs).toBe(90_000);
+      expect(memory.state.writes).toBe(1);
+
+      // A new one starts: saved, as last played.
+      body = { ...CURRENTLY_PLAYING_TRACK, item: EPISODE, currently_playing_type: "episode" };
+      await vi.advanceTimersByTimeAsync(3_000);
+      await nowPlaying();
+      expect(memory.state.writes).toBe(2);
+      expect(JSON.parse(memory.state.rows.get("spotify_last_track") ?? "null")).toMatchObject({
+        title: EPISODE.name,
+        isPlaying: false,
+        progressMs: 0,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("still answers when the track cannot be saved, and tries to save it again", async () => {
+    configure();
+    memory.state.failWrites = true;
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.startsWith("https://accounts.spotify.com")) return json({ access_token: "access-1", expires_in: 3600 });
+      return json(CURRENTLY_PLAYING_TRACK);
+    });
+    vi.useFakeTimers();
+    try {
+      const nowPlaying = await load();
+      expect((await nowPlaying()).track?.isPlaying).toBe(true);
+      memory.state.failWrites = false;
+      await vi.advanceTimersByTimeAsync(3_000);
+      await nowPlaying();
+      expect(memory.state.writes).toBe(2);
+      expect(memory.state.rows.has("spotify_last_track")).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("falls back to the saved track when Spotify has no history to give", async () => {
+    configure();
+    memory.state.rows.set("spotify_last_track", SAVED);
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.startsWith("https://accounts.spotify.com")) return json({ access_token: "access-1", expires_in: 3600 });
+      if (url.includes("currently-playing")) return new Response(null, { status: 204 });
+      return json({ items: [] });
+    });
+    expect((await (await load())()).track).toEqual({
+      isPlaying: false,
+      title: "Saved Song",
+      artist: "Saved Artist",
+      album: "Saved Album",
+      albumArt: "https://i.scdn.co/image/saved",
+      url: "https://open.spotify.com/track/saved",
+      progressMs: 0,
+      durationMs: 200000,
+      playedAt: "2026-11-20T08:00:00.000Z",
+    });
+  });
+
+  it("does not show a saved track with an unsafe link", async () => {
+    configure();
+    memory.state.rows.set("spotify_last_track", JSON.stringify({ ...JSON.parse(SAVED), url: "javascript:alert(1)" }));
+    fetchMock.mockImplementation(async () => LIMITED());
+    expect((await (await load())()).track).toBeNull();
+
+    vi.resetModules();
+    memory.state.rows.set("spotify_last_track", JSON.stringify({ ...JSON.parse(SAVED), albumArt: "http://example.com/a.jpg" }));
+    expect((await (await load())()).track).toMatchObject({ title: "Saved Song", albumArt: null });
+  });
+
+  it("Disconnect also forgets the saved track", async () => {
+    memory.state.rows.set("spotify_last_track", SAVED);
+    memory.state.rows.set("spotify_refresh_token", "stored-token");
+    const { disconnectSpotify } = await import("@/lib/spotify");
+    await disconnectSpotify();
+    expect([...memory.state.rows.keys()]).toEqual([]);
+  });
 });
 
 describe("stored refresh token cache", () => {
@@ -500,6 +685,7 @@ describe("stored refresh token cache", () => {
           }),
         }),
       }),
+      insert: () => ({ values: () => ({ onConflictDoUpdate: async () => [] }) }),
       delete: () => ({ where: async () => [] }),
     };
     vi.doMock("@/db", async () => ({ db: () => fakeDb, schema: await vi.importActual("@/db/schema") }));

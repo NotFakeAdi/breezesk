@@ -73,7 +73,12 @@ export function TradeForm({
 }) {
   const router = useRouter();
   const toast = useToast();
-  const [form, setForm] = useState(initial);
+  // A new trade on a preselected account starts in that account's active phase.
+  const [form, setForm] = useState(() => {
+    if (initial.phaseId || !initial.accountId) return initial;
+    const active = options.accounts.find((a) => a.id === initial.accountId)?.phases.find((p) => p.status === "active");
+    return active ? { ...initial, phaseId: active.id } : initial;
+  });
   const [mediaMap, setMediaMap] = useState<Record<string, MediaItem>>(() => Object.fromEntries(initialMedia.map((m) => [m.id, m])));
   const [pickerOpen, setPickerOpen] = useState(false);
   const [newTag, setNewTag] = useState("");

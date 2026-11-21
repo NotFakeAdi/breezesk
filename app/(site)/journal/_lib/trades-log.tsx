@@ -64,7 +64,7 @@ async function Log({ assetClass, page, month, direction }: { assetClass: AssetCl
   );
 }
 
-export async function TradesLogPage({
+async function TradesLogPageBody({
   assetClass,
   searchParams,
 }: {
@@ -91,5 +91,14 @@ export async function TradesLogPage({
         </Suspense>
       </div>
     </>
+  );
+}
+
+/** Reads the URL (search params), so it renders per request behind a boundary; the rest of the page is prerendered. */
+export function TradesLogPage(props: Parameters<typeof TradesLogPageBody>[0]) {
+  return (
+    <Suspense fallback={<div className="container-page mt-10 h-96 animate-pulse bg-paper-2/60" />}>
+      <TradesLogPageBody {...props} />
+    </Suspense>
   );
 }

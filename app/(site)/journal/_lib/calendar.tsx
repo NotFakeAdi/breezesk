@@ -54,7 +54,7 @@ async function MonthView({ assetClass, monthKey }: { assetClass: AssetClass; mon
   );
 }
 
-export async function CalendarPage({ assetClass, searchParams }: { assetClass: AssetClass; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+async function CalendarPageBody({ assetClass, searchParams }: { assetClass: AssetClass; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const settings = await getPublicJournalSettings();
   const sp = await searchParams;
   const monthKey = typeof sp.month === "string" && /^\d{4}-\d{2}$/.test(sp.month) ? sp.month : currentMonthKey(settings.timeZone);
@@ -71,5 +71,14 @@ export async function CalendarPage({ assetClass, searchParams }: { assetClass: A
         </Suspense>
       </div>
     </>
+  );
+}
+
+/** Reads the URL (search params), so it renders per request behind a boundary; the rest of the page is prerendered. */
+export function CalendarPage(props: Parameters<typeof CalendarPageBody>[0]) {
+  return (
+    <Suspense fallback={<div className="container-page mt-10 h-96 animate-pulse bg-paper-2/60" />}>
+      <CalendarPageBody {...props} />
+    </Suspense>
   );
 }

@@ -43,7 +43,7 @@ async function ReviewsList({ scope }: { scope?: ReviewScope }) {
   );
 }
 
-export default async function ReviewsPage({ searchParams }: PageProps<"/journal/reviews">) {
+async function ReviewsBody({ searchParams }: PageProps<"/journal/reviews">) {
   const sp = await searchParams;
   const scope = REVIEW_SCOPES.includes(sp.scope as ReviewScope) ? (sp.scope as ReviewScope) : undefined;
 
@@ -76,5 +76,13 @@ export default async function ReviewsPage({ searchParams }: PageProps<"/journal/
         </div>
       </div>
     </>
+  );
+}
+
+export default function ReviewsPage(props: PageProps<"/journal/reviews">) {
+  return (
+    <Suspense fallback={<div className="container-page mt-10 h-96 animate-pulse bg-paper-2/60" />}>
+      <ReviewsBody {...props} />
+    </Suspense>
   );
 }

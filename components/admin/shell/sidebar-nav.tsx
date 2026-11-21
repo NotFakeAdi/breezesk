@@ -14,6 +14,7 @@ type Item = { label: string; href: string; match: (path: string, status: string 
 type Group = { title: string; items: (Item | "new-article")[] };
 
 const prefix = (p: string) => (path: string) => path === p || path.startsWith(`${p}/`);
+const TJ = "/admin/trading-journal";
 const articlesStatus = (s: string | null) => (path: string, status: string | null) =>
   path === "/admin/articles" && (status ?? null) === s;
 
@@ -50,6 +51,56 @@ const GROUPS: Group[] = [
   {
     title: "Media",
     items: [{ label: "Library", href: "/admin/media", match: prefix("/admin/media") }],
+  },
+  {
+    title: "Trading journal",
+    items: [{ label: "Journal overview", href: TJ, match: (p: string) => p === TJ }],
+  },
+  {
+    title: "Forex · EURUSD",
+    items: [
+      { label: "EURUSD dashboard", href: `${TJ}/forex`, match: (p: string) => p === `${TJ}/forex` },
+      { label: "EURUSD trades", href: `${TJ}/forex/trades`, match: prefix(`${TJ}/forex/trades`) },
+      { label: "EURUSD calendar", href: `${TJ}/forex/calendar`, match: prefix(`${TJ}/forex/calendar`) },
+      { label: "EURUSD analytics", href: `${TJ}/forex/analytics`, match: prefix(`${TJ}/forex/analytics`) },
+    ],
+  },
+  {
+    title: "Crypto",
+    items: [
+      { label: "Crypto dashboard", href: `${TJ}/crypto`, match: (p: string) => p === `${TJ}/crypto` },
+      { label: "Crypto trades", href: `${TJ}/crypto/trades`, match: prefix(`${TJ}/crypto/trades`) },
+      { label: "Crypto calendar", href: `${TJ}/crypto/calendar`, match: prefix(`${TJ}/crypto/calendar`) },
+      { label: "Crypto analytics", href: `${TJ}/crypto/analytics`, match: prefix(`${TJ}/crypto/analytics`) },
+    ],
+  },
+  {
+    title: "Account management",
+    items: [
+      { label: "Prop firms", href: `${TJ}/prop-firms`, match: prefix(`${TJ}/prop-firms`) },
+      { label: "Trading accounts", href: `${TJ}/accounts`, match: prefix(`${TJ}/accounts`) },
+      { label: "Challenge phases", href: `${TJ}/phases`, match: prefix(`${TJ}/phases`) },
+      { label: "Account rules", href: `${TJ}/rules`, match: prefix(`${TJ}/rules`) },
+      { label: "Purchases & payouts", href: `${TJ}/transactions`, match: prefix(`${TJ}/transactions`) },
+    ],
+  },
+  {
+    title: "Reviews",
+    items: [
+      { label: "Daily journal", href: `${TJ}/daily`, match: prefix(`${TJ}/daily`) },
+      { label: "Weekly reviews", href: `${TJ}/reviews/weekly`, match: prefix(`${TJ}/reviews/weekly`) },
+      { label: "Monthly reviews", href: `${TJ}/reviews/monthly`, match: prefix(`${TJ}/reviews/monthly`) },
+    ],
+  },
+  {
+    title: "Journal setup",
+    items: [
+      { label: "Strategies & setups", href: `${TJ}/strategies`, match: prefix(`${TJ}/strategies`) },
+      { label: "Trading instruments", href: `${TJ}/instruments`, match: prefix(`${TJ}/instruments`) },
+      { label: "Mistake tags", href: `${TJ}/mistakes`, match: prefix(`${TJ}/mistakes`) },
+      { label: "Import / export", href: `${TJ}/import`, match: prefix(`${TJ}/import`) },
+      { label: "Journal settings", href: `${TJ}/settings`, match: prefix(`${TJ}/settings`) },
+    ],
   },
   {
     title: "Website",

@@ -17,6 +17,7 @@ export type ActivityAction =
   | "tag.changed"
   | "media.changed"
   | "settings.changed"
+  | "journal.changed"
   | "auth.login"
   | "auth.session_revoked"
   | "auth.password_changed";

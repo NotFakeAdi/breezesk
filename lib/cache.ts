@@ -11,4 +11,6 @@ export const TAGS = {
   homepage: "homepage",
   media: "media",
   analytics: "analytics",
+  /** Trading journal: trades, accounts, reviews and journal settings. */
+  journal: "journal",
 } as const;

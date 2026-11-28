@@ -12,10 +12,11 @@ import { SaveBar } from "./save-bar";
 import { Switch } from "./switch";
 import { useUnsavedChanges } from "./use-unsaved-changes";
 
-type TextKey = Exclude<keyof GeneralSettings, "defaultOgImageId" | "announcement">;
+type TextKey = Exclude<keyof GeneralSettings, "defaultOgImageId" | "announcement" | "search">;
 type Announcement = GeneralSettings["announcement"];
+type Search = GeneralSettings["search"];
 type AnnouncementTextKey = "text" | "linkLabel" | "href";
-type Values = Record<TextKey, string> & { ogImage: MediaItem | null; announcement: Announcement };
+type Values = Record<TextKey, string> & { ogImage: MediaItem | null; announcement: Announcement; search: Search };
 
 const LIMITS: Record<TextKey, number> = {
   siteName: 60,
@@ -29,6 +30,7 @@ const LIMITS: Record<TextKey, number> = {
 
 const ANNOUNCEMENT_LIMITS = { text: 140, linkLabel: 40 } as const;
 const ANNOUNCEMENT_KEYS = ["enabled", "text", "linkLabel", "href"] as const;
+const SEARCH_KEYS = ["indexable", "googleVerification", "bingVerification"] as const;
 
 function toValues(s: GeneralSettings, ogImage: MediaItem | null): Values {
   return {
@@ -46,6 +48,11 @@ function toValues(s: GeneralSettings, ogImage: MediaItem | null): Values {
       linkLabel: s.announcement.linkLabel,
       href: s.announcement.href,
     },
+    search: {
+      indexable: s.search.indexable,
+      googleVerification: s.search.googleVerification,
+      bingVerification: s.search.bingVerification,
+    },
   };
 }
 
@@ -53,7 +60,8 @@ function same(a: Values, b: Values) {
   return (
     (Object.keys(LIMITS) as TextKey[]).every((k) => a[k] === b[k]) &&
     (a.ogImage?.id ?? null) === (b.ogImage?.id ?? null) &&
-    ANNOUNCEMENT_KEYS.every((k) => a.announcement[k] === b.announcement[k])
+    ANNOUNCEMENT_KEYS.every((k) => a.announcement[k] === b.announcement[k]) &&
+    SEARCH_KEYS.every((k) => a.search[k] === b.search[k])
   );
 }
 
@@ -84,6 +92,11 @@ export function GeneralForm({ initial, ogImage }: { initial: GeneralSettings; og
       linkLabel: values.announcement.linkLabel,
       href: values.announcement.href,
     },
+    search: {
+      indexable: values.search.indexable,
+      googleVerification: values.search.googleVerification,
+      bingVerification: values.search.bingVerification,
+    },
   };
   const validation = generalSchema.safeParse(payload);
   const errors = collectIssues(validation.success ? null : validation.error);
@@ -91,6 +104,9 @@ export function GeneralForm({ initial, ogImage }: { initial: GeneralSettings; og
   const set = (key: TextKey, value: string) => setValues((v) => ({ ...v, [key]: value }));
   const setAnnouncement = (patch: Partial<Announcement>) =>
     setValues((v) => ({ ...v, announcement: { ...v.announcement, ...patch } }));
+  const setSearch = (patch: Partial<Search>) => setValues((v) => ({ ...v, search: { ...v.search, ...patch } }));
+  const searchError = (key: "googleVerification" | "bingVerification") =>
+    values.search[key].trim() ? (errors[`search.${key}`] ?? null) : null;
   const count = (key: TextKey) => `${values[key].trim().length}/${LIMITS[key]}`;
   // "Required" only after a save attempt; length and format problems right away.
   const errorFor = (key: TextKey) => {
@@ -292,6 +308,70 @@ export function GeneralForm({ initial, ogImage }: { initial: GeneralSettings; og
             </div>
           </Panel>
 
+          <Panel
+            title="Search engines"
+            description="Keep the site out of Google and Bing while you prepare, then open it on launch day."
+          >
+            <div className="space-y-5">
+              <div className="flex items-start gap-3">
+                <Switch
+                  id={`${uid}-search-indexable`}
+                  checked={values.search.indexable}
+                  onChange={(indexable) => setSearch({ indexable })}
+                  label="Let search engines index the site"
+                />
+                <div className="space-y-1">
+                  <label htmlFor={`${uid}-search-indexable`} className="cursor-pointer text-sm text-ink">
+                    Let search engines index the site
+                  </label>
+                  <p className="text-[0.8125rem] text-muted">
+                    {values.search.indexable
+                      ? "Open: pages can appear in search results, and the sitemap lists every published piece."
+                      : "Hidden: every page asks search engines not to index it, and the sitemap is empty. Readers with the link can still visit."}
+                  </p>
+                </div>
+              </div>
+              <div className="grid gap-5 sm:grid-cols-2">
+                <Field
+                  label="Google Search Console code"
+                  htmlFor={`${uid}-search-google`}
+                  error={searchError("googleVerification")}
+                  hint="Search Console → Add property → URL prefix → HTML tag. Paste the code or the whole tag."
+                >
+                  <Input
+                    id={`${uid}-search-google`}
+                    value={values.search.googleVerification}
+                    onChange={(e) => setSearch({ googleVerification: e.target.value })}
+                    aria-invalid={!!searchError("googleVerification") || undefined}
+                    autoComplete="off"
+                    spellCheck={false}
+                    className="font-mono text-[0.8125rem]"
+                  />
+                </Field>
+                <Field
+                  label="Bing Webmaster Tools code"
+                  htmlFor={`${uid}-search-bing`}
+                  error={searchError("bingVerification")}
+                  hint="Bing Webmaster Tools → Add site → HTML meta tag. Bing also feeds ChatGPT and Copilot search."
+                >
+                  <Input
+                    id={`${uid}-search-bing`}
+                    value={values.search.bingVerification}
+                    onChange={(e) => setSearch({ bingVerification: e.target.value })}
+                    aria-invalid={!!searchError("bingVerification") || undefined}
+                    autoComplete="off"
+                    spellCheck={false}
+                    className="font-mono text-[0.8125rem]"
+                  />
+                </Field>
+              </div>
+              <p className="text-[0.8125rem] text-muted">
+                After verifying, submit <span className="font-mono text-ink-2">/sitemap.xml</span> in both consoles so new
+                pieces are found quickly.
+              </p>
+            </div>
+          </Panel>
+
           <Panel title="Search & sharing" description="Defaults for pages that do not set their own.">
             <div className="space-y-5">
               {text("description", "Description", {
@@ -306,7 +386,7 @@ export function GeneralForm({ initial, ogImage }: { initial: GeneralSettings; og
                 value={values.ogImage}
                 onChange={(ogImage) => setValues((v) => ({ ...v, ogImage }))}
                 aspectClass="aspect-[1200/630]"
-                emptyText="No default image. Link previews without an article image will be text-only."
+                emptyText="No default image. Pages without an image of their own share the generated name card."
                 hint="Used when a shared page has no image of its own. 1200×630 works best."
                 warning={ogWarning}
               />

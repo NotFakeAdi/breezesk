@@ -1,11 +1,17 @@
 import type { MetadataRoute } from "next";
-import { getAllPublicArticles, getCategories, getPopularTags } from "@/lib/public/queries";
-import { absoluteUrl } from "@/lib/public/site";
+import { getCategories, getIndexableArticles, getPopularTags } from "@/lib/public/queries";
+import { absoluteUrl, SAMPLE_TAG_SLUG } from "@/lib/public/site";
+import { getSiteSettings } from "@/lib/settings";
 import { getPublicAccounts, getPublicJournalSettings, getPublicReviews } from "@/lib/journal/server/public";
 import { getPublicTradeFacts } from "@/lib/journal/server/facts";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [articles, categories, tags] = await Promise.all([getAllPublicArticles(), getCategories(), getPopularTags(500)]);
+  // Before launch the site asks not to be indexed, so it lists nothing.
+  const { general } = await getSiteSettings();
+  if (!general.search.indexable) return [];
+
+  const [articles, categories, allTags] = await Promise.all([getIndexableArticles(), getCategories(), getPopularTags(500)]);
+  const tags = allTags.filter((t) => t.slug !== SAMPLE_TAG_SLUG);
   const latest = articles[0]?.modifiedAt;
 
   const journalSettings = await getPublicJournalSettings();

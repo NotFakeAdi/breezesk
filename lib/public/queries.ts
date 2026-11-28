@@ -49,6 +49,18 @@ export const PAGE_SIZE = 12;
 
 const a = schema.articles;
 
+/** Articles carrying this tag are the seed script's samples: shown on the site, kept out of search and feeds. */
+export const SAMPLE_TAG_SLUG = "sample";
+
+/** SQL condition: the article is not tagged as a sample. */
+function notSample(): SQL {
+  return sql`not exists (
+    select 1 from ${schema.articleTags}
+    inner join ${schema.tags} on ${schema.tags.id} = ${schema.articleTags.tagId}
+    where ${schema.articleTags.articleId} = ${a.id} and ${schema.tags.slug} = ${SAMPLE_TAG_SLUG}
+  )`;
+}
+
 const cardColumns = {
   id: a.id,
   title: a.title,
@@ -482,6 +494,25 @@ export async function getAllPublicArticles(limit = 5000) {
     );
 }
 
+/** Public articles for the sitemap: the same as getAllPublicArticles, minus samples. */
+export async function getIndexableArticles(limit = 5000) {
+  "use cache";
+  tagAll();
+  return db()
+    .select({ slug: a.slug, publishedAt: a.publishedAt, revisedAt: a.revisedAt, updatedAt: a.updatedAt })
+    .from(a)
+    .where(and(publicArticleWhere(), notSample()))
+    .orderBy(desc(a.publishedAt))
+    .limit(limit)
+    .then((rows) =>
+      rows.map((r) => ({
+        slug: r.slug,
+        publishedAt: (r.publishedAt ?? r.updatedAt).toISOString(),
+        modifiedAt: (r.revisedAt ?? r.publishedAt ?? r.updatedAt).toISOString(),
+      })),
+    );
+}
+
 export async function getFeedItems(limit = 30) {
   "use cache";
   tagAll();
@@ -497,7 +528,7 @@ export async function getFeedItems(limit = 30) {
     })
     .from(a)
     .leftJoin(schema.categories, eq(schema.categories.id, a.categoryId))
-    .where(publicArticleWhere())
+    .where(and(publicArticleWhere(), notSample()))
     .orderBy(desc(a.publishedAt))
     .limit(limit);
   return rows.map((r) => ({

@@ -45,6 +45,10 @@ export const FIELD_LABELS: Record<string, string> = {
   answer: "Answer",
   // Announcement
   enabled: "Announcement",
+  // Search engines
+  indexable: "Search engine visibility",
+  googleVerification: "Google verification code",
+  bingVerification: "Bing verification code",
   // Homepage sections
   kicker: "Kicker",
   style: "Style",

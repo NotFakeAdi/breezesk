@@ -5,7 +5,8 @@ import { ArticleListing, ListingHeader, ListingSkeleton } from "@/components/sit
 import { parsePage } from "@/components/site/Pagination";
 import { plural } from "@/lib/format";
 import { getCategories, getCategoryPage } from "@/lib/public/queries";
-import { pageOpenGraph } from "@/lib/public/site";
+import { absoluteUrl, breadcrumbJsonLd, jsonLdString, pageOpenGraph } from "@/lib/public/site";
+import { getSiteSettings } from "@/lib/settings";
 
 /**
  * The slug is resolved before rendering (not streamed behind Suspense) so an
@@ -50,10 +51,27 @@ async function Articles({ slug, searchParams }: { slug: string; searchParams: Pa
 
 export default async function CategoryPage({ params, searchParams }: PageProps<"/category/[slug]">) {
   const { slug } = await params;
-  const data = await getCategoryPage(slug, 1);
+  const [data, { general }] = await Promise.all([getCategoryPage(slug, 1), getSiteSettings()]);
   if (!data) notFound();
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "CollectionPage",
+        name: data.category.name,
+        description: data.category.description || undefined,
+        url: absoluteUrl(`/category/${slug}`),
+        isPartOf: { "@type": "WebSite", name: general.siteName, url: absoluteUrl("/") },
+      },
+      breadcrumbJsonLd([
+        { name: general.siteName, path: "/" },
+        { name: data.category.name, path: `/category/${slug}` },
+      ]),
+    ],
+  };
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(jsonLd) }} />
       <ListingHeader
         eyebrow="Section"
         title={data.category.name}

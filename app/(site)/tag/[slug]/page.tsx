@@ -5,7 +5,7 @@ import { ArticleListing, ListingHeader, ListingSkeleton } from "@/components/sit
 import { parsePage } from "@/components/site/Pagination";
 import { plural } from "@/lib/format";
 import { getPopularTags, getTagPage } from "@/lib/public/queries";
-import { pageOpenGraph } from "@/lib/public/site";
+import { pageOpenGraph, SAMPLE_TAG_SLUG } from "@/lib/public/site";
 
 /**
  * The slug is resolved before rendering (not streamed behind Suspense) so an
@@ -30,6 +30,7 @@ export async function generateMetadata({ params }: PageProps<"/tag/[slug]">): Pr
     title,
     description,
     alternates: { canonical: `/tag/${slug}` },
+    ...(slug === SAMPLE_TAG_SLUG ? { robots: { index: false, follow: true } } : {}),
     openGraph: await pageOpenGraph({ title, description, path: `/tag/${slug}` }),
   };
 }

@@ -50,6 +50,34 @@ export const DEFAULT_FAQ: FaqItem[] = [
   },
 ];
 
+/**
+ * A search-console verification code. Accepts the bare code, the whole
+ * `<meta … content="…">` tag the console shows, or the DNS form
+ * `google-site-verification=…`, and keeps only the code.
+ */
+const verificationCode = z.preprocess(
+  (v) => {
+    if (typeof v !== "string") return v;
+    const s = v.trim();
+    const fromTag = /content\s*=\s*["']([^"']*)["']/i.exec(s)?.[1];
+    const fromDns = /^[a-z0-9.-]+-verification=(.+)$/i.exec(s)?.[1];
+    return (fromTag ?? fromDns ?? s).trim();
+  },
+  z
+    .string()
+    .max(120)
+    .regex(/^[A-Za-z0-9_-]*$/, "Paste the code (or the whole meta tag) from the search console"),
+);
+
+/** Whether search engines may index the site, and the codes that prove you own it. */
+export const searchSchema = z.object({
+  /** Off before launch: every page says noindex and the sitemap is empty. */
+  indexable: z.boolean().default(true),
+  googleVerification: verificationCode.default(""),
+  bingVerification: verificationCode.default(""),
+});
+export type SearchSettings = z.infer<typeof searchSchema>;
+
 export const generalSchema = z.object({
   siteName: z.string().trim().min(1).max(60).default("BreezeSK"),
   tagline: z.string().trim().max(160).default("My notes on markets, ideas and the examined life."),
@@ -75,6 +103,7 @@ export const generalSchema = z.object({
     .max(600)
     .default("Nothing I publish here is financial advice. Markets carry risk; do your own research."),
   announcement: announcementSchema.default({ enabled: false, text: "", linkLabel: "", href: "" }),
+  search: searchSchema.default({ indexable: true, googleVerification: "", bingVerification: "" }),
 });
 
 export const appearanceSchema = z.object({

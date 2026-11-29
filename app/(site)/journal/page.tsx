@@ -3,13 +3,12 @@ import Link from "next/link";
 import { Eyebrow } from "@/components/site/Eyebrow";
 import { StatGrid } from "@/components/journal/StatGrid";
 import { TradeTable } from "@/components/journal/TradeTable";
-import { formatDateKey, formatMoney, formatPercent, formatR, pnlClass, titleCase } from "@/components/journal/format";
+import { formatMoney, formatPercent, formatR, pnlClass, titleCase } from "@/components/journal/format";
 import {
   getCombinedOverview,
   getDivisionReport,
   getPublicAccounts,
   getPublicJournalSettings,
-  getRecentPublicReviews,
   getRecentPublicTrades,
 } from "@/lib/journal/server/public";
 import { pageOpenGraph } from "@/lib/public/site";
@@ -17,7 +16,7 @@ import { pageOpenGraph } from "@/lib/public/site";
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getPublicJournalSettings();
   const title = settings.title || "Trading journal";
-  const description = settings.intro || "A public trading journal: published trades, accounts and weekly/monthly reviews.";
+  const description = settings.intro || "A public trading journal: published trades and the accounts behind them.";
   return {
     title,
     description,
@@ -28,13 +27,12 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function JournalLandingPage() {
   const settings = await getPublicJournalSettings();
-  const [forex, crypto, combined, accounts, recentTrades, recentReviews] = await Promise.all([
+  const [forex, crypto, combined, accounts, recentTrades] = await Promise.all([
     getDivisionReport("forex"),
     getDivisionReport("crypto"),
     settings.showCombined ? getCombinedOverview() : Promise.resolve(null),
     getPublicAccounts(),
     getRecentPublicTrades(undefined, 10),
-    getRecentPublicReviews(6),
   ]);
 
   const divisions: { assetClass: "forex" | "crypto"; label: string; report: typeof forex }[] = [
@@ -157,28 +155,6 @@ export default async function JournalLandingPage() {
         </section>
       ) : null}
 
-      {recentReviews.length ? (
-        <section className="container-page mt-12">
-          <div className="flex items-end justify-between gap-4 border-b border-ink pb-3">
-            <h2 className="label text-ink">Recent reviews</h2>
-            <Link href="/journal/reviews" className="label link-underline text-ink-2 hover:text-ink">
-              All reviews →
-            </Link>
-          </div>
-          <ul className="mt-6 divide-y divide-rule-soft">
-            {recentReviews.map((r) => (
-              <li key={r.slug} className="flex flex-wrap items-baseline justify-between gap-2 py-3">
-                <Link href={`/journal/reviews/${r.slug}`} className="voice-title text-ink hover:text-accent hover:underline">
-                  {r.title}
-                </Link>
-                <span className="meta normal-case tracking-normal text-muted">
-                  {formatDateKey(r.periodStart)} – {formatDateKey(r.periodEnd)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
     </>
   );
 }

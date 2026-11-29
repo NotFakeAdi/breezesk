@@ -271,29 +271,4 @@ describe.skipIf(!TEST_URL)("public trading journal (Postgres)", () => {
     expect(detail!.pnl!.net).toBe(500);
   });
 
-  it("getPublicReviews and getPublicReviewBySlug never return a draft review", async () => {
-    const [draftReview] = await dbmod
-      .db()
-      .insert(dbmod.schema.tjReviews)
-      .values({ kind: "weekly", scope: "forex", periodStart: "2026-11-09", periodEnd: "2026-11-15", slug: "draft-review", publication: "draft" })
-      .returning();
-
-    expect(await pub.loadPublicReviewBySlug(draftReview.slug)).toBeNull();
-    const list = await pub.loadPublicReviews();
-    expect(list.find((r) => r.slug === draftReview.slug)).toBeUndefined();
-  });
-
-  it("a published review's figures come only from published trades in its period", async () => {
-    await insertTrade({ publication: "published", tradeDate: "2026-11-10", netPnl: 100, realizedR: 1 });
-    await insertTrade({ publication: "draft", tradeDate: "2026-11-11", netPnl: 99999, realizedR: 50 });
-    await dbmod
-      .db()
-      .insert(dbmod.schema.tjReviews)
-      .values({ kind: "weekly", scope: "forex", periodStart: "2026-11-09", periodEnd: "2026-11-15", slug: "week-review", publication: "published" });
-
-    const review = await pub.loadPublicReviewBySlug("week-review");
-    expect(review).not.toBeNull();
-    expect(review!.report.trades).toBe(1);
-    expect(review!.report.byCurrency.find((c) => c.currency === "USD")?.summary.net).toBe(100);
-  });
 });

@@ -18,7 +18,7 @@ type Group = { title: string; items: (Item | "new-article")[]; sections?: Sectio
 
 const prefix = (p: string) => (path: string) => path === p || path.startsWith(`${p}/`);
 const TJ = "/admin/trading-journal";
-const SHARED_PATHS = ["accounts", "prop-firms", "phases", "rules", "transactions", "daily", "reviews", "instruments", "strategies", "mistakes", "import", "settings"];
+const SHARED_PATHS = ["accounts", "prop-firms", "phases", "rules", "transactions", "daily", "instruments", "strategies", "mistakes", "import", "settings"];
 const articlesStatus = (s: string | null) => (path: string, status: string | null) =>
   path === "/admin/articles" && (status ?? null) === s;
 
@@ -97,12 +97,8 @@ const GROUPS: Group[] = [
             ],
           },
           {
-            title: "Reviews",
-            items: [
-              { label: "Daily journal", href: `${TJ}/daily`, match: prefix(`${TJ}/daily`) },
-              { label: "Weekly reviews", href: `${TJ}/reviews/weekly`, match: prefix(`${TJ}/reviews/weekly`) },
-              { label: "Monthly reviews", href: `${TJ}/reviews/monthly`, match: prefix(`${TJ}/reviews/monthly`) },
-            ],
+            title: "Journal",
+            items: [{ label: "Daily journal", href: `${TJ}/daily`, match: prefix(`${TJ}/daily`) }],
           },
           {
             title: "Setup",

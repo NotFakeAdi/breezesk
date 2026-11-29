@@ -10,7 +10,7 @@ import { convertTotals, type Converted, type FxRate } from "../calc/fx";
 import { monthEnd, monthStart } from "../calc/time";
 import { evaluatePhase, parseRules, type PhaseEvaluation, type PhaseRules } from "../calc/rules";
 import { goalInputs, hasGoals, type GoalInputs } from "../calc/goals";
-import { monthBounds, periodReport, weekBounds, type MonthlyReport, type PeriodReport, type ReportTrade } from "../reports";
+import { periodReport, type PeriodReport } from "../reports";
 import { loadJournalSettings } from "./common";
 import type { JournalSettings } from "../settings-schema";
 import { loadTradeFacts, type FactFilter, type JournalTradeFact } from "./facts";
@@ -124,36 +124,6 @@ export async function getCombinedOverview(): Promise<CombinedOverview> {
 }
 
 /* -------------------------------- Landing --------------------------------- */
-
-export type RecentReview = { slug: string; kind: string; scope: string; title: string; periodStart: string; periodEnd: string; publishedAt: string | null };
-
-function defaultReviewTitle(kind: string, periodStart: string): string {
-  return kind === "monthly" ? `Monthly review — ${periodStart.slice(0, 7)}` : `Weekly review — ${periodStart}`;
-}
-
-export async function loadRecentPublicReviews(limit: number): Promise<RecentReview[]> {
-  const rows = await db().select().from(schema.tjReviews).where(eq(schema.tjReviews.publication, "published")).orderBy(asc(schema.tjReviews.periodEnd));
-  return rows
-    .slice()
-    .reverse()
-    .slice(0, limit)
-    .map((r) => ({
-      slug: r.slug,
-      kind: r.kind,
-      scope: r.scope,
-      title: r.title || defaultReviewTitle(r.kind, r.periodStart),
-      periodStart: r.periodStart,
-      periodEnd: r.periodEnd,
-      publishedAt: r.publishedAt ? r.publishedAt.toISOString() : null,
-    }));
-}
-
-export async function getRecentPublicReviews(limit: number): Promise<RecentReview[]> {
-  "use cache";
-  cacheLife("max");
-  cacheTag(TAGS.journal);
-  return loadRecentPublicReviews(limit);
-}
 
 export async function loadRecentPublicTrades(assetClass: AssetClass | undefined, limit: number): Promise<JournalTradeFact[]> {
   const trades = await loadPublishedTrades(assetClass ? { assetClass } : {});
@@ -812,109 +782,3 @@ export async function getPublicTradeBySlug(assetClass: AssetClass, slug: string)
   return loadPublicTradeBySlug(assetClass, slug);
 }
 
-/* --------------------------------- Reviews ------------------------------------ */
-
-export type PublicReviewCard = { slug: string; kind: string; scope: string; title: string; periodStart: string; periodEnd: string; publishedAt: string | null };
-
-export async function loadPublicReviews(scope?: string): Promise<PublicReviewCard[]> {
-  const where = scope ? and(eq(schema.tjReviews.publication, "published"), eq(schema.tjReviews.scope, scope)) : eq(schema.tjReviews.publication, "published");
-  const rows = await db().select().from(schema.tjReviews).where(where).orderBy(asc(schema.tjReviews.periodStart));
-  return rows
-    .slice()
-    .reverse()
-    .map((r) => ({
-      slug: r.slug,
-      kind: r.kind,
-      scope: r.scope,
-      title: r.title || defaultReviewTitle(r.kind, r.periodStart),
-      periodStart: r.periodStart,
-      periodEnd: r.periodEnd,
-      publishedAt: r.publishedAt ? r.publishedAt.toISOString() : null,
-    }));
-}
-
-export async function getPublicReviews(scope?: string): Promise<PublicReviewCard[]> {
-  "use cache";
-  cacheLife("max");
-  cacheTag(TAGS.journal);
-  return loadPublicReviews(scope);
-}
-
-export type PublicReviewDetail = {
-  slug: string;
-  kind: string;
-  scope: string;
-  title: string;
-  periodStart: string;
-  periodEnd: string;
-  publishedAt: string | null;
-  reflection: Record<string, string>;
-  report: PeriodReport | MonthlyReport;
-};
-
-/** Weekly breakdown rows for a monthly review (mirrors monthlyReport's `weeks`, but on an arbitrary from/to). */
-function buildMonthlyExtras(trades: ReportTrade[], from: string, to: string, opts: { breakevenR: number; breakevenAmount: number }) {
-  const main = periodReport(trades, from, to, opts).mainCurrency;
-  const weeks: MonthlyReport["weeks"] = [];
-  let start = weekBounds(from).from;
-  while (start <= to) {
-    const bounds = weekBounds(start);
-    const segFrom = bounds.from < from ? from : bounds.from;
-    const segTo = bounds.to > to ? to : bounds.to;
-    const w = periodReport(trades, segFrom, segTo, opts);
-    const curMain = w.byCurrency.find((c) => c.currency === main)?.summary ?? null;
-    weeks.push({ from: w.from, to: w.to, net: curMain ? curMain.net : null, r: w.netR, trades: w.trades });
-    start = nextWeek(bounds.from);
-  }
-  const active = weeks.filter((w) => w.trades > 0);
-  const sorted = active.slice().sort((a, b) => (b.r ?? b.net ?? 0) - (a.r ?? a.net ?? 0));
-  return { weeks, bestWeek: sorted[0]?.from ?? null, worstWeek: sorted.length > 1 ? sorted[sorted.length - 1].from : null };
-}
-
-function nextWeek(fromDateKey: string): string {
-  const d = new Date(`${fromDateKey}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + 7);
-  return d.toISOString().slice(0, 10);
-}
-
-export async function loadPublicReviewBySlug(slug: string): Promise<PublicReviewDetail | null> {
-  const [row] = await db()
-    .select()
-    .from(schema.tjReviews)
-    .where(and(eq(schema.tjReviews.slug, slug), eq(schema.tjReviews.publication, "published")))
-    .limit(1);
-  if (!row) return null;
-
-  const settings = await loadJournalSettings();
-  const opts = metricOpts(settings);
-  const filter: Omit<FactFilter, "publishedOnly" | "includeAll"> = { from: row.periodStart, to: row.periodEnd };
-  if (row.scope === "forex" || row.scope === "crypto") filter.assetClass = row.scope;
-  const trades: ReportTrade[] = await loadPublishedTrades(filter);
-
-  const report =
-    row.kind === "monthly"
-      ? (() => {
-          const { from } = monthBounds(row.periodStart);
-          return { ...periodReport(trades, row.periodStart, row.periodEnd, opts), ...buildMonthlyExtras(trades, from, row.periodEnd, opts) };
-        })()
-      : periodReport(trades, row.periodStart, row.periodEnd, opts);
-
-  return {
-    slug: row.slug,
-    kind: row.kind,
-    scope: row.scope,
-    title: row.title || defaultReviewTitle(row.kind, row.periodStart),
-    periodStart: row.periodStart,
-    periodEnd: row.periodEnd,
-    publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
-    reflection: row.reflection ?? {},
-    report,
-  };
-}
-
-export async function getPublicReviewBySlug(slug: string): Promise<PublicReviewDetail | null> {
-  "use cache";
-  cacheLife("max");
-  cacheTag(TAGS.journal);
-  return loadPublicReviewBySlug(slug);
-}

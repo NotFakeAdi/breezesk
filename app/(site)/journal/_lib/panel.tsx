@@ -179,7 +179,6 @@ export async function DivisionPanel({ assetClass }: { assetClass: AssetClass }) 
           { href: `/journal/${assetClass}/trades`, label: "Trade log" },
           { href: `/journal/${assetClass}/calendar`, label: "Calendar" },
           { href: `/journal/${assetClass}/accounts`, label: "Accounts" },
-          { href: "/journal/reviews", label: "Reviews" },
         ].map((l) => (
           <Link key={l.href} href={l.href} className="label border border-rule-soft px-3 py-2 hover:border-ink">
             {l.label}

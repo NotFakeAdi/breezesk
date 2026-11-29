@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, gte, lte } from "drizzle-orm";
 import { db, schema } from "@/db";
-import type { AssetClass, ReviewKind } from "../constants";
+import type { AssetClass } from "../constants";
 
 /**
  * Export data layer: raw rows (not the statistics-shaped trade facts) so a
@@ -79,15 +79,6 @@ export async function exportDailyJournals(assetClass?: AssetClass): Promise<Reco
     .from(schema.tjDailyJournals)
     .where(assetClass ? eq(schema.tjDailyJournals.assetClass, assetClass) : undefined)
     .orderBy(schema.tjDailyJournals.journalDate);
-  return rows.map(serializeDates);
-}
-
-export async function exportReviews(kind?: ReviewKind): Promise<Record<string, unknown>[]> {
-  const rows = await db()
-    .select()
-    .from(schema.tjReviews)
-    .where(kind ? eq(schema.tjReviews.kind, kind) : undefined)
-    .orderBy(schema.tjReviews.periodStart);
   return rows.map(serializeDates);
 }
 

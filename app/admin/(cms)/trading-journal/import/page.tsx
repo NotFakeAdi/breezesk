@@ -49,8 +49,6 @@ async function Content() {
             { href: "/admin/trading-journal/export/forex-trades?format=csv", label: "Forex trades (CSV)" },
             { href: "/admin/trading-journal/export/crypto-trades?format=csv", label: "Crypto trades (CSV)" },
             { href: "/admin/trading-journal/export/daily-journals?format=json", label: "Daily journals (JSON)" },
-            { href: "/admin/trading-journal/export/reviews?kind=weekly&format=json", label: "Weekly reviews (JSON)" },
-            { href: "/admin/trading-journal/export/reviews?kind=monthly&format=json", label: "Monthly reviews (JSON)" },
             { href: "/admin/trading-journal/export/transactions?format=csv", label: "Transactions (CSV)" },
             { href: "/admin/trading-journal/export/backup", label: "Full JSON backup" },
           ].map((e) => (

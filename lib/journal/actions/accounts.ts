@@ -4,7 +4,7 @@ import { z } from "zod";
 import { requireAdmin } from "@/lib/auth/dal";
 import { accountCreateSchema, accountUpdateSchema } from "../account-input";
 import { rulesSchema } from "../calc/rules";
-import { ACCOUNT_STATUSES, PHASE_KINDS, type AccountStatus } from "../constants";
+import { ACCOUNT_STATUSES, PHASE_KINDS, VISIBILITIES, VISIBILITY_LABELS, type AccountStatus, type Visibility } from "../constants";
 import * as accounts from "../server/accounts";
 import { failure, invalidateJournal, logJournal, type ActionResult } from "../server/common";
 
@@ -49,6 +49,19 @@ export async function updateAccountStatusAction(accountId: string, status: Accou
     await accounts.updateAccountStatus(id.parse(accountId), parsedStatus);
     invalidateJournal();
     await logJournal(user.id, `Set account status to "${parsedStatus}"`, "tj_account", accountId);
+    return { ok: true, data: null };
+  } catch (err) {
+    return failure(err);
+  }
+}
+
+export async function updateAccountVisibilityAction(accountId: string, visibility: Visibility): Promise<ActionResult> {
+  try {
+    const { user } = await requireAdmin();
+    const parsed = z.enum(VISIBILITIES).parse(visibility);
+    await accounts.updateAccountVisibility(id.parse(accountId), parsed);
+    invalidateJournal();
+    await logJournal(user.id, `Set account visibility to "${VISIBILITY_LABELS[parsed]}"`, "tj_account", accountId);
     return { ok: true, data: null };
   } catch (err) {
     return failure(err);

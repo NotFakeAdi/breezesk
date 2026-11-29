@@ -9,6 +9,7 @@ import { byCurrency, equityCurve, type CurvePoint, daily, groupBy, type GroupRow
 import { convertTotals, type Converted, type FxRate } from "../calc/fx";
 import { monthEnd, monthStart } from "../calc/time";
 import { evaluatePhase, parseRules, type PhaseEvaluation, type PhaseRules } from "../calc/rules";
+import { goalInputs, hasGoals, type GoalInputs } from "../calc/goals";
 import { monthBounds, periodReport, weekBounds, type MonthlyReport, type PeriodReport, type ReportTrade } from "../reports";
 import { loadJournalSettings } from "./common";
 import type { JournalSettings } from "../settings-schema";
@@ -377,6 +378,94 @@ export async function getPublicAccountBySlug(slug: string): Promise<PublicAccoun
   cacheLife("max");
   cacheTag(TAGS.journal);
   return loadPublicAccountBySlug(slug);
+}
+
+/* ------------------------------ Account goals ----------------------------- */
+
+export type PublicAccountGoals = {
+  slug: string;
+  nickname: string;
+  firmName: string | null;
+  phaseName: string | null;
+  inputs: GoalInputs;
+  /** When the inputs were prepared: the first paint uses it, then the browser applies the real time. */
+  preparedAt: string;
+};
+
+/**
+ * Goals (target, drawdown floor, daily-loss floor) for active accounts that
+ * show their rules publicly. Equity needs figures too, so a partly public
+ * account must also allow "balance" and "pnl". Only published trades count.
+ */
+export async function loadPublicAccountGoals(filter: { assetClass?: AssetClass; slug?: string } = {}): Promise<PublicAccountGoals[]> {
+  const where = [inArray(schema.tjAccounts.visibility, ["public", "partial"]), eq(schema.tjAccounts.status, "active")];
+  if (filter.assetClass) where.push(eq(schema.tjAccounts.assetClass, filter.assetClass));
+  if (filter.slug) where.push(eq(schema.tjAccounts.slug, filter.slug));
+  const rows = await db()
+    .select({
+      id: schema.tjAccounts.id,
+      slug: schema.tjAccounts.slug,
+      nickname: schema.tjAccounts.nickname,
+      visibility: schema.tjAccounts.visibility,
+      publicFields: schema.tjAccounts.publicFields,
+      currency: schema.tjAccounts.currency,
+      recordedBalance: schema.tjAccounts.recordedBalance,
+      recordedEquity: schema.tjAccounts.recordedEquity,
+      recordedAt: schema.tjAccounts.recordedAt,
+      timezone: schema.tjAccounts.timezone,
+      dailyResetTime: schema.tjAccounts.dailyResetTime,
+      firmName: schema.tjPropFirms.name,
+    })
+    .from(schema.tjAccounts)
+    .leftJoin(schema.tjPropFirms, eq(schema.tjPropFirms.id, schema.tjAccounts.firmId))
+    .where(and(...where))
+    .orderBy(asc(schema.tjAccounts.createdAt));
+
+  const out: PublicAccountGoals[] = [];
+  for (const row of rows) {
+    const fields = row.publicFields ?? {};
+    const show = (f: PublicAccountField) => accountShows(row.visibility, fields, f);
+    if (!show("rules") || !show("balance") || !show("pnl")) continue;
+    const phases = await db().select().from(schema.tjAccountPhases).where(eq(schema.tjAccountPhases.accountId, row.id)).orderBy(asc(schema.tjAccountPhases.position));
+    const phase = phases.find((p) => p.status === "active");
+    if (!phase) continue;
+    const rules = parseRules(phase.rules);
+    if (!hasGoals(rules)) continue;
+    const [trades, snapshots] = await Promise.all([
+      loadPublishedTrades({ accountIds: [row.id] }),
+      db().select().from(schema.tjAccountSnapshots).where(eq(schema.tjAccountSnapshots.accountId, row.id)),
+    ]);
+    const readings = [
+      ...snapshots.map((s) => ({ equity: s.equity, balance: s.balance, takenAt: s.takenAt })),
+      ...(row.recordedAt && (row.recordedEquity !== null || row.recordedBalance !== null)
+        ? [{ equity: row.recordedEquity, balance: row.recordedBalance, takenAt: row.recordedAt }]
+        : []),
+    ];
+    out.push({
+      slug: row.slug,
+      nickname: row.nickname,
+      firmName: show("firm") ? row.firmName : null,
+      phaseName: show("phase") ? phase.name : null,
+      inputs: goalInputs({
+        rules,
+        startingBalance: phase.startingBalance,
+        currency: row.currency,
+        timeZone: row.timezone,
+        resetTime: row.dailyResetTime,
+        trades: trades.filter((t) => t.phaseId === phase.id),
+        readings,
+      }),
+      preparedAt: new Date().toISOString(),
+    });
+  }
+  return out;
+}
+
+export async function getPublicAccountGoals(filter: { assetClass?: AssetClass; slug?: string } = {}): Promise<PublicAccountGoals[]> {
+  "use cache";
+  cacheLife("max");
+  cacheTag(TAGS.journal);
+  return loadPublicAccountGoals(filter);
 }
 
 /* ----------------------------- Division snapshot --------------------------- */

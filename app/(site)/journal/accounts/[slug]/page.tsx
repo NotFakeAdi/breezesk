@@ -6,7 +6,8 @@ import { RuleProgress } from "@/components/journal/RuleProgress";
 import { StatGrid } from "@/components/journal/StatGrid";
 import { TradeTable } from "@/components/journal/TradeTable";
 import { formatDateKey, formatMoney, pnlClass, titleCase } from "@/components/journal/format";
-import { getPublicAccounts, getPublicAccountBySlug } from "@/lib/journal/server/public";
+import { getPublicAccountGoals, getPublicAccounts, getPublicAccountBySlug } from "@/lib/journal/server/public";
+import { AccountGoals } from "@/components/journal/AccountGoals";
 import { pageOpenGraph } from "@/lib/public/site";
 
 export async function generateStaticParams() {
@@ -30,7 +31,7 @@ export async function generateMetadata({ params }: PageProps<"/journal/accounts/
 
 export default async function JournalAccountPage({ params }: PageProps<"/journal/accounts/[slug]">) {
   const { slug } = await params;
-  const account = await getPublicAccountBySlug(slug);
+  const [account, [goals]] = await Promise.all([getPublicAccountBySlug(slug), getPublicAccountGoals({ slug })]);
   if (!account) notFound();
 
   return (
@@ -82,6 +83,15 @@ export default async function JournalAccountPage({ params }: PageProps<"/journal
               </li>
             ))}
           </ul>
+        </section>
+      ) : null}
+
+      {goals ? (
+        <section className="container-page mt-12">
+          <h2 className="label border-b border-ink pb-3 text-ink">Goals overview</h2>
+          <div className="mt-6">
+            <AccountGoals inputs={goals.inputs} preparedAt={goals.preparedAt} />
+          </div>
         </section>
       ) : null}
 

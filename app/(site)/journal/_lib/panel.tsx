@@ -6,7 +6,8 @@ import { StatGrid, type Stat } from "@/components/journal/StatGrid";
 import { TradeTable } from "@/components/journal/TradeTable";
 import { formatMoney, formatMonthKey, formatPercent, formatR, pnlClass } from "@/components/journal/format";
 import { SESSION_LABELS, type AssetClass } from "@/lib/journal/constants";
-import { getDivisionSnapshot } from "@/lib/journal/server/public";
+import { getDivisionSnapshot, getPublicAccountGoals } from "@/lib/journal/server/public";
+import { AccountGoals } from "@/components/journal/AccountGoals";
 
 const DIVISION_LABEL: Record<AssetClass, string> = { forex: "Forex", crypto: "Crypto" };
 
@@ -26,7 +27,7 @@ function summaryStats(snapshot: Awaited<ReturnType<typeof getDivisionSnapshot>>)
 }
 
 export async function DivisionPanel({ assetClass }: { assetClass: AssetClass }) {
-  const snapshot = await getDivisionSnapshot(assetClass);
+  const [snapshot, goals] = await Promise.all([getDivisionSnapshot(assetClass), getPublicAccountGoals({ assetClass })]);
   const label = DIVISION_LABEL[assetClass];
   const currency = snapshot.mainCurrency ?? "USD";
 
@@ -46,6 +47,32 @@ export async function DivisionPanel({ assetClass }: { assetClass: AssetClass }) 
       <section className="container-page mt-8">
         <StatGrid stats={summaryStats(snapshot)} />
       </section>
+
+      {goals.length ? (
+        <section className="container-page mt-12">
+          <h2 className="label border-b border-ink pb-3 text-ink">Accounts in progress</h2>
+          <div className="mt-6 space-y-10">
+            {goals.map((a) => (
+              <div key={a.slug}>
+                <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
+                  <div>
+                    <Link href={`/journal/accounts/${a.slug}`} className="headline text-2xl hover:text-accent">
+                      {a.nickname}
+                    </Link>
+                    {a.firmName || a.phaseName ? (
+                      <p className="meta mt-1 normal-case tracking-normal text-muted">{[a.firmName, a.phaseName].filter(Boolean).join(" · ")}</p>
+                    ) : null}
+                  </div>
+                  <Link href={`/journal/accounts/${a.slug}`} className="label link-underline text-ink-2 hover:text-ink">
+                    Account →
+                  </Link>
+                </div>
+                <AccountGoals inputs={a.inputs} preparedAt={a.preparedAt} />
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       <section className="container-page mt-12">
         <h2 className="label border-b border-ink pb-3 text-ink">Equity curve</h2>

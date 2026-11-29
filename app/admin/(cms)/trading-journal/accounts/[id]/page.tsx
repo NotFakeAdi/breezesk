@@ -36,6 +36,7 @@ async function Account({ params }: { params: PageProps<"/admin/trading-journal/a
   return (
     <AccountDashboard
       detail={detail}
+      preparedAt={new Date().toISOString()}
       templates={templates.filter((t) => t.active).map((t) => ({ id: t.id, name: t.name, firmId: t.firmId, assetClass: t.assetClass, rules: t.rules }))}
     />
   );

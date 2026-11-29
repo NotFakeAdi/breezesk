@@ -467,6 +467,13 @@ export async function updateAccountStatus(id: string, status: AccountStatus): Pr
   return row;
 }
 
+/** Private / public / partly public. "Partly public" keeps the figures chosen on the edit form. */
+export async function updateAccountVisibility(id: string, visibility: Visibility): Promise<{ id: string }> {
+  const [row] = await db().update(schema.tjAccounts).set({ visibility }).where(eq(schema.tjAccounts.id, id)).returning({ id: schema.tjAccounts.id });
+  if (!row) throw new JournalError("That account no longer exists.");
+  return row;
+}
+
 export type NewPhaseSpec = { name: string; kind: PhaseKind; ruleTemplateId: string | null; rules: PhaseRules };
 
 async function describeRulesSource(ruleTemplateId: string | null): Promise<string> {

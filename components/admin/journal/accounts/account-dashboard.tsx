@@ -11,8 +11,11 @@ import {
   passPhaseAction,
   recordSnapshotAction,
   updateAccountStatusAction,
+  updateAccountVisibilityAction,
   updatePhaseRulesAction,
 } from "@/lib/journal/actions/accounts";
+import { AccountGoals } from "@/components/journal/AccountGoals";
+import { goalInputs, hasGoals } from "@/lib/journal/calc/goals";
 import { createTransactionAction } from "@/lib/journal/actions/transactions";
 import { rulesSchema, type CheckStatus, type PhaseRules } from "@/lib/journal/calc/rules";
 import { ESTIMATE_NOTE } from "@/lib/journal/calc/rules";
@@ -23,7 +26,10 @@ import {
   PHASE_KINDS,
   TRANSACTION_KIND_LABELS,
   TRANSACTION_KINDS,
+  VISIBILITIES,
+  VISIBILITY_LABELS,
   type AccountStatus,
+  type Visibility,
   type ChallengeType,
   type TransactionKind,
 } from "@/lib/journal/constants";
@@ -63,12 +69,19 @@ function money(n: number) {
 
 export type RuleTemplateOption = { id: string; name: string; firmId: string | null; assetClass: "forex" | "crypto" | null; rules: PhaseRules };
 
-export function AccountDashboard({ detail, templates }: { detail: AccountDetail; templates: RuleTemplateOption[] }) {
+const VISIBILITY_HINT: Record<Visibility, string> = {
+  private: "Only you see this account.",
+  public: "Shown on the public journal with its goals, balance and published trades.",
+  partial: "Shown publicly with only the figures you pick under Edit account.",
+};
+
+export function AccountDashboard({ detail, templates, preparedAt }: { detail: AccountDetail; templates: RuleTemplateOption[]; preparedAt: string }) {
   const router = useRouter();
   const toast = useToast();
   const { account, phases, currentPhase, currentPhaseEvaluation, accountSummary, snapshots, trades, economics, tradeCount } = detail;
   const [, startTransition] = useTransition();
   const [statusBusy, setStatusBusy] = useState(false);
+  const [visibilityBusy, setVisibilityBusy] = useState(false);
   const [passing, setPassing] = useState(false);
   const [failing, setFailing] = useState(false);
   const [addingPhase, setAddingPhase] = useState(false);
@@ -91,6 +104,39 @@ export function AccountDashboard({ detail, templates }: { detail: AccountDetail;
     });
   }
 
+  function changeVisibility(visibility: Visibility) {
+    if (visibility === account.visibility) return;
+    setVisibilityBusy(true);
+    startTransition(async () => {
+      const res = await updateAccountVisibilityAction(account.id, visibility);
+      setVisibilityBusy(false);
+      if (!res.ok) {
+        toast.show(res.error, "error");
+        return;
+      }
+      toast.show(visibility === "private" ? "Account is private" : `Account is ${VISIBILITY_LABELS[visibility].toLowerCase()}`, "success");
+      router.refresh();
+    });
+  }
+
+  const goals =
+    currentPhase && hasGoals(currentPhase.rules)
+      ? goalInputs({
+          rules: currentPhase.rules,
+          startingBalance: currentPhase.startingBalance,
+          currency: account.currency,
+          timeZone: account.timezone,
+          resetTime: account.dailyResetTime,
+          trades: trades.filter((t) => t.phaseId === currentPhase.id),
+          readings: [
+            ...snapshots.map((s) => ({ equity: s.equity, balance: s.balance, takenAt: s.takenAt })),
+            ...(account.recordedAt && (account.recordedEquity !== null || account.recordedBalance !== null)
+              ? [{ equity: account.recordedEquity, balance: account.recordedBalance, takenAt: account.recordedAt }]
+              : []),
+          ],
+        })
+      : null;
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-ink pb-5">
@@ -106,8 +152,33 @@ export function AccountDashboard({ detail, templates }: { detail: AccountDetail;
               {account.startingBalance.toFixed(2)} {account.currency} starting balance
             </span>
           </div>
+          <p className="mt-2 text-[0.8125rem] text-muted">
+            {VISIBILITY_HINT[account.visibility]}{" "}
+            {account.visibility !== "private" ? (
+              <Link href={`/journal/accounts/${account.slug}`} target="_blank" className="text-ink underline underline-offset-4">
+                View public page ↗
+              </Link>
+            ) : null}
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <div role="radiogroup" aria-label="Who can see this account" className="flex border border-ink">
+            {VISIBILITIES.map((v) => (
+              <button
+                key={v}
+                type="button"
+                role="radio"
+                aria-checked={account.visibility === v}
+                disabled={visibilityBusy}
+                onClick={() => changeVisibility(v)}
+                className={`h-10 px-3 text-sm transition-colors disabled:opacity-60 ${
+                  account.visibility === v ? "bg-ink text-paper" : "bg-paper text-ink hover:bg-paper-2"
+                }`}
+              >
+                {VISIBILITY_LABELS[v]}
+              </button>
+            ))}
+          </div>
           <Select
             aria-label="Account status"
             value={account.status}
@@ -147,10 +218,13 @@ export function AccountDashboard({ detail, templates }: { detail: AccountDetail;
             </div>
           }
         >
-          <Notice tone="warning">{ESTIMATE_NOTE}</Notice>
+          {goals ? <AccountGoals inputs={goals} preparedAt={preparedAt} /> : null}
           {currentPhaseEvaluation.checks.length === 0 ? (
             <p className="mt-4 text-sm text-muted">This phase has no rules set. Add them from &quot;Edit rules&quot;.</p>
           ) : (
+            <details className="mt-5 border-t border-rule-soft pt-4" open={!goals}>
+            <summary className="label cursor-pointer text-ink-2 hover:text-ink">All rule checks ({currentPhaseEvaluation.checks.length})</summary>
+            <div className="mt-3"><Notice tone="warning">{ESTIMATE_NOTE}</Notice></div>
             <ul className="mt-4 space-y-3">
               {currentPhaseEvaluation.checks.map((c) => (
                 <li key={c.key} className="border border-rule-soft p-3">
@@ -175,6 +249,7 @@ export function AccountDashboard({ detail, templates }: { detail: AccountDetail;
                 </li>
               ))}
             </ul>
+            </details>
           )}
         </Panel>
       ) : (

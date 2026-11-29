@@ -126,10 +126,12 @@ describe("crypto calculations", () => {
   it("refuses a spot short, and a settlement currency it cannot convert", () => {
     const spot: CryptoSpec = { ...perp, marketType: "spot" };
     expect(calculateCrypto({ direction: "short", entry: 100, exit: 90, quantity: 1, accountCurrency: "USDT" }, spot).issues.map((i) => i.field)).toContain("direction");
-    const r = calculateCrypto({ direction: "long", entry: 100, exit: 110, quantity: 1, accountCurrency: "USD" }, perp);
+    const r = calculateCrypto({ direction: "long", entry: 100, exit: 110, quantity: 1, accountCurrency: "EUR" }, perp);
     expect(r.gross).toBeNull();
     expect(r.issues.map((i) => i.field)).toContain("settlementToAccountRate");
-    expect(calculateCrypto({ direction: "long", entry: 100, exit: 110, quantity: 1, accountCurrency: "USD", settlementToAccountRate: 1 }, perp).gross).toBe(10);
+    expect(calculateCrypto({ direction: "long", entry: 100, exit: 110, quantity: 1, accountCurrency: "EUR", settlementToAccountRate: 0.9 }, perp).gross).toBe(9);
+    // A USD account takes USDT at par.
+    expect(calculateCrypto({ direction: "long", entry: 100, exit: 110, quantity: 1, accountCurrency: "USD" }, perp).gross).toBe(10);
   });
 });
 
@@ -344,5 +346,27 @@ describe("time zones and sessions", () => {
     expect(tradingDay(new Date("2026-07-15T20:00:00Z"), "America/New_York", "17:00")).toBe("2026-07-14");
     expect(weekStart("2026-11-21")).toBe("2026-11-16");
     expect(monthEnd("2026-02-10")).toBe("2026-02-28");
+  });
+});
+
+describe("stablecoin settlement on a USD account", () => {
+  it("counts USDT as 1 USD unless a rate is entered", async () => {
+    const { settlementToAccount } = await import("@/lib/journal/calc/crypto");
+    const spec = { marketType: "perpetual", contractType: "linear", baseAsset: "BTC", quoteCurrency: "USDT", settlementCurrency: "USDT", contractSize: 1 } as const;
+    expect(settlementToAccount(25, spec as never, "USD", 92500)).toEqual({ value: 25, rate: 1, method: "USDT counted as 1 USD" });
+    expect(settlementToAccount(25, spec as never, "USD", 92500, 0.999)?.value).toBeCloseTo(24.975, 6);
+    expect(settlementToAccount(25, spec as never, "EUR", 92500)).toBeNull();
+  });
+});
+
+describe("typed crypto pairs", () => {
+  it("splits common spellings and falls back to the account currency", async () => {
+    const { guessCryptoPair } = await import("@/lib/journal/calc/crypto");
+    expect(guessCryptoPair("ethusd")).toEqual({ symbol: "ETHUSD", baseAsset: "ETH", quoteCurrency: "USD" });
+    expect(guessCryptoPair("SOL/USDT")).toEqual({ symbol: "SOLUSDT", baseAsset: "SOL", quoteCurrency: "USDT" });
+    expect(guessCryptoPair("XRP-USD-PERP")?.symbol).toBe("XRPUSD");
+    expect(guessCryptoPair("PEPEUSDT.P")?.baseAsset).toBe("PEPE");
+    expect(guessCryptoPair("doge", "USD")).toEqual({ symbol: "DOGEUSD", baseAsset: "DOGE", quoteCurrency: "USD" });
+    expect(guessCryptoPair("<script>")).toBeNull();
   });
 });

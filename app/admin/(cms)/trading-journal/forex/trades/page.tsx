@@ -9,7 +9,7 @@ import { requireAdminPage } from "@/lib/auth/dal";
 import { loadTradeOptions } from "@/lib/journal/server/trade-options";
 import { listTrades, type TradeListFilter } from "@/lib/journal/server/trades";
 
-export const metadata: Metadata = { title: "EURUSD trades" };
+export const metadata: Metadata = { title: "Forex trades" };
 
 const BASE = "/admin/trading-journal/forex/trades";
 
@@ -39,8 +39,8 @@ export default function ForexTradesPage({ searchParams }: { searchParams: Promis
     <div className="space-y-6">
       <PageHeader
         eyebrow="Forex"
-        title="EURUSD trades"
-        description="Every logged EURUSD trade, with filters and running totals for what you're looking at."
+        title="Forex trades"
+        description="Every logged forex trade, with filters and running totals for what you're looking at."
         actions={
           <LinkButton variant="primary" href={`${BASE}/new`}>
             + New trade

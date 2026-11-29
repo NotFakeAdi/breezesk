@@ -64,13 +64,15 @@ export async function updateForexInstrumentAction(instrumentId: string, input: z
   }
 }
 
-export async function createCryptoInstrumentAction(input: z.input<typeof cryptoInstrumentSchema>): Promise<ActionResult<{ id: string }>> {
+export async function createCryptoInstrumentAction(
+  input: z.input<typeof cryptoInstrumentSchema>,
+): Promise<ActionResult<Awaited<ReturnType<typeof instruments.createCryptoInstrument>>>> {
   try {
     const { user } = await requireAdmin();
     const row = await instruments.createCryptoInstrument(cryptoInstrumentSchema.parse(input));
     invalidateJournal();
     await logJournal(user.id, `Added crypto instrument “${row.symbol}”`, "instrument", row.id);
-    return { ok: true, data: { id: row.id } };
+    return { ok: true, data: row };
   } catch (err) {
     return failure(err);
   }

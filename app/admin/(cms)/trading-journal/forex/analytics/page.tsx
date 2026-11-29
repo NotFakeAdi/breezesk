@@ -5,12 +5,12 @@ import { Bone, PanelSkeleton } from "@/components/admin/skeletons";
 import { PageHeader } from "@/components/admin/ui";
 import { requireAdminPage } from "@/lib/auth/dal";
 
-export const metadata: Metadata = { title: "EURUSD analytics" };
+export const metadata: Metadata = { title: "Forex analytics" };
 
 export default function ForexAnalyticsPage({ searchParams }: PageProps<"/admin/trading-journal/forex/analytics">) {
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Forex · EURUSD" title="Analytics" description="Every figure here comes from one filtered set of closed EURUSD trades." />
+      <PageHeader eyebrow="Forex" title="Analytics" description="Every figure here comes from one filtered set of closed forex trades." />
       <Suspense fallback={<AnalyticsSkeleton />}>
         <Content searchParams={searchParams} />
       </Suspense>

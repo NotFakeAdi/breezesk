@@ -5,12 +5,12 @@ import { Bone, PanelSkeleton, StatStripSkeleton } from "@/components/admin/skele
 import { PageHeader } from "@/components/admin/ui";
 import { requireAdminPage } from "@/lib/auth/dal";
 
-export const metadata: Metadata = { title: "EURUSD dashboard" };
+export const metadata: Metadata = { title: "Forex dashboard" };
 
 export default function ForexDashboardPage() {
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Forex" title="EURUSD dashboard" description="Key stats, equity curve and recent activity for the EURUSD division." />
+      <PageHeader eyebrow="Forex" title="Forex dashboard" description="Key stats, equity curve and recent activity for forex." />
       <Suspense fallback={<DashboardSkeleton />}>
         <Content />
       </Suspense>

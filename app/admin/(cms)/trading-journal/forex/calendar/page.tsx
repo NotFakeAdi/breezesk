@@ -5,12 +5,12 @@ import { Bone } from "@/components/admin/skeletons";
 import { PageHeader } from "@/components/admin/ui";
 import { requireAdminPage } from "@/lib/auth/dal";
 
-export const metadata: Metadata = { title: "EURUSD calendar" };
+export const metadata: Metadata = { title: "Forex calendar" };
 
 export default function ForexCalendarPage({ searchParams }: PageProps<"/admin/trading-journal/forex/calendar">) {
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Forex · EURUSD" title="Calendar" description="Net P&L, trades and daily R by day. Click a day to see its trades." />
+      <PageHeader eyebrow="Forex" title="Calendar" description="Net P&L, trades and daily R by day. Click a day to see its trades." />
       <Suspense fallback={<Bone className="h-96 w-full" aria-hidden />}>
         <Content searchParams={searchParams} />
       </Suspense>

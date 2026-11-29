@@ -24,7 +24,8 @@ import {
   updateForexTradeAction,
 } from "@/lib/journal/actions/trades";
 import { createMistakeTagAction } from "@/lib/journal/actions/tags";
-import { calculateCrypto, feeFromRate, type CryptoSpec } from "@/lib/journal/calc/crypto";
+import { createCryptoInstrumentAction } from "@/lib/journal/actions/instruments";
+import { calculateCrypto, feeFromRate, guessCryptoPair, type CryptoSpec } from "@/lib/journal/calc/crypto";
 import { grossFromNet } from "@/lib/journal/calc/common";
 import { calculateForex, EURUSD_SPEC, type ForexSpec } from "@/lib/journal/calc/forex";
 import { round } from "@/lib/journal/calc/common";
@@ -83,6 +84,8 @@ export function TradeForm({
   const [mediaMap, setMediaMap] = useState<Record<string, MediaItem>>(() => Object.fromEntries(initialMedia.map((m) => [m.id, m])));
   const [pickerOpen, setPickerOpen] = useState(false);
   const [newTag, setNewTag] = useState("");
+  const [newSymbol, setNewSymbol] = useState("");
+  const [addingSymbol, setAddingSymbol] = useState(false);
   const [error, setError] = useState<{ message: string; field?: string } | null>(null);
   const [saving, startSaving] = useTransition();
   const [publication, setPublication] = useState(initialPublication);
@@ -295,6 +298,45 @@ export function TradeForm({
     });
   }
 
+  /** Adds a linear perpetual for a typed pair (ETHUSD, SOL/USDT…) and selects it. */
+  async function quickAddInstrument() {
+    const pair = guessCryptoPair(newSymbol, accountCurrency);
+    if (!pair) {
+      toast.show("Type a pair like ETHUSD or SOL/USDT.", "error");
+      return;
+    }
+    const existing = options.instruments.find((i) => i.symbol === pair.symbol);
+    if (existing) {
+      set("instrumentId", existing.id);
+      setNewSymbol("");
+      return;
+    }
+    setAddingSymbol(true);
+    const res = await createCryptoInstrumentAction({
+      symbol: pair.symbol,
+      displayName: `${pair.baseAsset} perpetual`,
+      baseAsset: pair.baseAsset,
+      quoteCurrency: pair.quoteCurrency,
+      marketType: "perpetual",
+      contractType: "linear",
+      settlementCurrency: pair.quoteCurrency,
+      contractSize: 1,
+      quantityUnit: "coins",
+      pricePrecision: 6,
+      quantityPrecision: 4,
+    });
+    setAddingSymbol(false);
+    if (!res.ok) {
+      toast.show(res.error, "error");
+      return;
+    }
+    options.instruments.push(res.data);
+    options.instruments.sort((a, b) => a.symbol.localeCompare(b.symbol));
+    set("instrumentId", res.data.id);
+    setNewSymbol("");
+    toast.show(`Added ${pair.symbol}`, "success");
+  }
+
   async function quickAddMistake() {
     if (!newTag.trim()) return;
     const res = await createMistakeTagAction({ name: newTag.trim(), description: "", active: true });
@@ -383,6 +425,28 @@ export function TradeForm({
                   ))}
                 </Select>
               </Field>
+              <div className="mt-3 flex flex-wrap items-end gap-2">
+                <Field label="Not in the list? Add a pair">
+                  <Input
+                    value={newSymbol}
+                    onChange={(e) => setNewSymbol(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        void quickAddInstrument();
+                      }
+                    }}
+                    placeholder="ETHUSD, SOL/USDT…"
+                    autoComplete="off"
+                    spellCheck={false}
+                    className="w-56 font-mono uppercase"
+                  />
+                </Field>
+                <Button variant="secondary" onClick={() => void quickAddInstrument()} disabled={addingSymbol || !newSymbol.trim()}>
+                  {addingSymbol ? "Adding…" : "Add"}
+                </Button>
+              </div>
+              <p className="meta mt-1 normal-case">Added as a linear perpetual, 1 coin per contract. Fees and other details can be changed under Instruments.</p>
               {selectedInstrument ? (
                 <p className="meta mt-2">
                   Contract size {selectedInstrument.contractSize} · settles in {selectedInstrument.settlementCurrency} · maker{" "}

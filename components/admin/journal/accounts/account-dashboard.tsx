@@ -261,7 +261,10 @@ export function AccountDashboard({ detail, templates, preparedAt }: { detail: Ac
           {phases.map((p) => (
             <li key={p.id} className="border border-rule-soft p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-medium text-ink">Phase {p.position} · {p.name} <span className="meta normal-case text-muted">({p.kind})</span></span>
+                <span className="font-medium text-ink">
+                  {p.name}
+                  {p.name.trim().toLowerCase() !== p.kind ? <span className="meta normal-case text-muted"> ({p.kind})</span> : null}
+                </span>
                 <Badge tone={STATUS_TONE[p.status as AccountStatus] ?? "neutral"}>{p.status}</Badge>
               </div>
               <p className="meta mt-1 normal-case">
@@ -788,7 +791,7 @@ function RecordSnapshotDialog({
           <Select id={`${formId}-phase`} value={phaseId} onChange={(e) => setPhaseId(e.target.value)}>
             <option value="">Not tied to a phase</option>
             {phases.map((p) => (
-              <option key={p.id} value={p.id}>Phase {p.position} · {p.name}</option>
+              <option key={p.id} value={p.id}>{p.name}</option>
             ))}
           </Select>
         </Field>
@@ -901,7 +904,7 @@ function QuickTransactionDialog({
             <Select id={`${formId}-phase`} value={phaseId} onChange={(e) => setPhaseId(e.target.value)}>
               <option value="">Not tied to a phase</option>
               {phases.map((p) => (
-                <option key={p.id} value={p.id}>Phase {p.position} · {p.name}</option>
+                <option key={p.id} value={p.id}>{p.name}</option>
               ))}
             </Select>
           </Field>

@@ -52,6 +52,9 @@ export function feeFromRate(spec: CryptoSpec, price: number, quantity: number, r
   return spec.contractType === "inverse" ? round((valueQuote / price) * rate, 10) : round(valueQuote * rate, 10);
 }
 
+/** Dollar stablecoins taken at par against a USD account (a rate entered with the trade still wins). */
+export const USD_STABLECOINS = new Set(["USDT", "USDC", "FDUSD", "USDE", "DAI", "PYUSD"]);
+
 export function settlementToAccount(
   amount: number,
   spec: CryptoSpec,
@@ -63,6 +66,8 @@ export function settlementToAccount(
   const settlement = spec.settlementCurrency.toUpperCase();
   if (account === settlement) return { value: round(amount), rate: 1, method: "none" };
   if (isNum(manualRate) && manualRate > 0) return { value: round(amount * manualRate), rate: manualRate, method: "rate entered with the trade" };
+  // Prop firms run USD accounts on USDT/USDC-margined pairs and count the stablecoin as a dollar.
+  if (account === "USD" && USD_STABLECOINS.has(settlement)) return { value: round(amount), rate: 1, method: `${settlement} counted as 1 USD` };
   if (settlement === spec.baseAsset.toUpperCase() && account === spec.quoteCurrency.toUpperCase() && isNum(price) && price > 0) {
     return { value: round(amount * price), rate: price, method: `${settlement}→${account} at the trade's exit price` };
   }
@@ -177,4 +182,27 @@ export function calculateCrypto(input: CryptoInput, spec: CryptoSpec): CryptoRes
     conversion,
     issues,
   };
+}
+
+const KNOWN_QUOTES = ["USDT", "USDC", "FDUSD", "USD", "EUR", "BTC", "ETH"];
+
+/**
+ * Splits a typed pair ("ETHUSD", "eth/usdt", "SOL-USD", "XRP") into base and
+ * quote. With no recognisable quote, the account currency is used.
+ */
+export function guessCryptoPair(input: string, fallbackQuote = "USD"): { symbol: string; baseAsset: string; quoteCurrency: string } | null {
+  const raw = input.trim().toUpperCase().replace(/\.P$|-PERP$|PERP$/, "");
+  const parts = raw.split(/[\s/:_-]+/).filter(Boolean);
+  let base: string;
+  let quote: string;
+  if (parts.length >= 2) {
+    [base, quote] = parts;
+  } else {
+    const joined = parts[0] ?? "";
+    const q = KNOWN_QUOTES.find((k) => joined.length > k.length && joined.endsWith(k));
+    base = q ? joined.slice(0, -q.length) : joined;
+    quote = q ?? fallbackQuote.toUpperCase();
+  }
+  if (!/^[A-Z0-9]{1,15}$/.test(base) || !/^[A-Z0-9]{2,10}$/.test(quote)) return null;
+  return { symbol: `${base}${quote}`, baseAsset: base, quoteCurrency: quote };
 }

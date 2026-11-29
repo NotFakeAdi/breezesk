@@ -90,7 +90,7 @@ async function Phases({ searchParams }: { searchParams: PageProps<"/admin/tradin
                     <p className="meta mt-0.5 normal-case">{p.firmName ?? "No firm"} · {ASSET_CLASS_LABELS[p.assetClass]}</p>
                   </td>
                   <td className="py-3 pr-4 text-ink-2">
-                    Phase {p.position} · {p.name}
+                    {p.name}
                   </td>
                   <td className="py-3 pr-4">
                     <Badge tone={STATUS_TONE[p.status]}>{p.status}</Badge>

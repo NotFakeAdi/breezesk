@@ -8,12 +8,12 @@ import { requireAdminPage } from "@/lib/auth/dal";
 import { loadEurUsdInstrument } from "@/lib/journal/server/trades";
 import { loadTradeOptions } from "@/lib/journal/server/trade-options";
 
-export const metadata: Metadata = { title: "New EURUSD trade" };
+export const metadata: Metadata = { title: "New forex trade" };
 
 export default function NewForexTradePage() {
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Forex" title="New EURUSD trade" />
+      <PageHeader eyebrow="Forex" title="New forex trade" />
       <Suspense fallback={<Bone className="h-96 w-full" />}>
         <Content />
       </Suspense>
